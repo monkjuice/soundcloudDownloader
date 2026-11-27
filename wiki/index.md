@@ -17,7 +17,7 @@ The catalog of this wiki: every page, grouped by type, one line each (`- [Title]
 
 ## Decisions
 
-- [AIFF output format](pages/aiff-output-format.md) — Tracks are saved as 16-bit AIFF with an ID3 chunk by default, because the user DJs with rekordbox and CDJs, which don't take .m4a. "As streamed" keeps the old .m4a/.mp3 output. WAV, ALAC and MP3 320 were rejected.
+- [AIFF output format](pages/aiff-output-format.md) — Tracks are saved as 16-bit AIFF with an ID3 chunk by default, because the user DJs with rekordbox and CDJs and reported .m4a not working there; AIFF plays on every CDJ generation. Loud tracks whose decoded peaks exceed full scale are turned down just enough not to clip. "As streamed" keeps the old .m4a/.mp3 output. WAV, ALAC and MP3 320 were rejected.
 - [Build with build.sh, not an Xcode project](pages/build-with-build-script.md) — build.sh builds the app with plain swiftc, lipo and an ad-hoc signature, without an .xcodeproj. Package.swift exists only for swift test and for opening the code in Xcode.
 - [Stream quality ranking](pages/stream-quality-ranking.md) — StreamSelector ranks SoundCloud streams by kbps × codec weight and prefers progressive over HLS on ties. It skips abr, preview and DRM streams and never re-encodes lossily. The free AAC 160k stream (lowpassed at ~16 kHz) is the ceiling; Original and Go+ quality need a login.
 

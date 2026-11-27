@@ -28,3 +28,10 @@ Append-only history of this wiki, newest entry at the bottom. Every entry starts
 ## [2026-11-27] update | AIFF mode counts existing .opus files as already downloaded
 - updated: pages/aiff-output-format.md (pitfall rewritten: `.opus` counts in both formats)
 - updated: pages/download-pipeline.md (extension list; switching format no longer re-downloads `.opus` tracks)
+
+## [2026-11-27] update | AIFF conversion decodes to float and turns loud tracks down instead of clipping
+- updated: pages/aiff-output-format.md (new section on decoded peaks above full scale, web player findings, Go+ question open; summary)
+- updated: pages/download-pipeline.md (two-pass float decode, gain, `pcm16`, new label text)
+- updated: pages/stream-quality-ranking.md (web player plays `aac_160k` for free listeners)
+- updated: pages/build-run-test.md (`hot-aac.mp4` fixture and what AIFFWriterTests asserts)
+- updated: index.md (AIFF output format summary)

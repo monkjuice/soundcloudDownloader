@@ -21,11 +21,13 @@ updated: 2026-11-27
 ## Test
 
 - `swift test` runs the unit tests in `Tests/SoundCloudDownloaderTests/`: link parsing, stream selection, HLS
-  parsing, tagging, AIFF writing and miscellaneous helpers. Fixtures are `hls-fmp4-sample.mp4` and
-  `sine-untagged.mp3`. XCTest is required, so this needs full Xcode, not only the Command Line Tools.
-  - `AIFFWriterTests` converts both fixtures and checks the result by reading it back with AVFoundation (duration,
+  parsing, tagging, AIFF writing and miscellaneous helpers. Fixtures are `hls-fmp4-sample.mp4`,
+  `sine-untagged.mp3` and `hot-aac.mp4` (1 s near-full-scale square wave in fragmented AAC that decodes to about
+  +3.8 dBFS). XCTest is required, so this needs full Xcode, not only the Command Line Tools.
+  - `AIFFWriterTests` converts the fixtures and checks the result by reading it back with AVFoundation (duration,
     16-bit 44.1 kHz stereo PCM, ID3 title/artist/artwork) and by checking bytes (FORM size, even length). Its
-    MP3 case uses metadata chosen to make an odd-length ID3 tag, so the pad byte is exercised.
+    MP3 case uses metadata chosen to make an odd-length ID3 tag, so the pad byte is exercised. `hot-aac.mp4` must
+    get a negative gain and no sample on the 16-bit rails; the quiet fixtures must keep gain 0.
 - `SC_LIVE_TESTS=1 swift test --filter LiveSoundCloudTests` runs end-to-end tests against soundcloud.com:
   - a public AAC track (Flickermood), saved once as streamed (`.m4a`) and once as AIFF;
   - a private MP3 track with an `s-` token;

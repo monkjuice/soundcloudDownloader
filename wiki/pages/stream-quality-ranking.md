@@ -39,6 +39,12 @@ about 16 kHz (spectrogram: about -63 dB above 17 kHz, -71 dB above 18 kHz). That
 limit, not an app bug. Free download sites serve the same audio; a "320 kbps MP3" of it is a re-encode. Don't try
 to "fix" quality in the app: no stream or conversion can beat this anonymously.
 
+The soundcloud.com web player plays the same stream for free listeners: its `getUrl` (player bundle, checked
+2026-11-27) keeps the transcodings of allowed quality (`SQ`, plus `HQ` for Go+) and plays the first, i.e.
+`aac_160k`. A remaining quality gap against the browser was 16-bit clipping in the AIFF output, now fixed
+([AIFF output format](aiff-output-format.md)). A Go+ or DJ subscriber hears HQ AAC 256k instead; whether the user
+has one is not confirmed.
+
 Better sources, none of them automated:
 
 - **Go+ HQ AAC 256k**: needs a paid subscriber login.
