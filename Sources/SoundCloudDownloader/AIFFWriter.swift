@@ -7,30 +7,17 @@ import Foundation
 ///
 /// Loud masters decode to peaks above full scale: lossy coding overshoots, and a track measured
 /// on 2026-11-27 peaked at +2.3 dBFS. A player keeps those peaks in floating point, but a 16-bit
-/// file can't hold them, so a plain conversion clips every one of them. The converter therefore
-/// decodes twice: once to find the peak, then to write, turned down just enough that nothing clips.
+/// file can't hold them, so a plain conversion clips every one of them. Turning the whole track
+/// down instead (version 1.1) made it audibly quieter, so the samples now pass through
+/// `PeakLimiter`, which lowers the level only around the peaks.
 enum AIFFWriter {
-    /// Returns the gain applied, in dB (0, or negative when the track was turned down).
+    /// Returns the deepest gain reduction the limiter applied, in dB (0 when nothing overshot).
     @discardableResult
     static func convert(audio source: URL, to destination: URL, metadata: TrackMetadata) async throws -> Double {
         let asset = AVURLAsset(url: source)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
             throw TaggingError.noAudio
         }
-
-        var peak: Float = 0
-        var channels = 0
-        var sampleRate = 0.0
-        try decode(asset, track: track) { samples, description in
-            channels = Int(description.mChannelsPerFrame)
-            sampleRate = description.mSampleRate
-            for sample in samples where abs(sample) > peak {
-                peak = abs(sample)
-            }
-        }
-        guard channels > 0 else { throw TaggingError.noAudio }
-        // Keep the loudest sample just under 16-bit full scale.
-        let gain: Float = peak > 0.999 ? 0.999 / peak : 1
 
         // The header's sizes are only known at the end; reserve its space and fill it in last.
         guard FileManager.default.createFile(atPath: destination.path, contents: Data(count: headerSize)) else {
@@ -42,12 +29,13 @@ enum AIFFWriter {
 
         var dataBytes = 0
         var pending = Data()
-        try decode(asset, track: track) { samples, _ in
+        func write(_ samples: [Float]) throws {
+            guard !samples.isEmpty else { return }
             var chunk = Data(count: samples.count * 2)
             chunk.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) -> Void in
                 let output = bytes.bindMemory(to: UInt16.self)
                 for (index, sample) in samples.enumerated() {
-                    output[index] = UInt16(bitPattern: pcm16(sample * gain)).bigEndian
+                    output[index] = UInt16(bitPattern: pcm16(sample)).bigEndian
                 }
             }
             pending.append(chunk)
@@ -57,6 +45,26 @@ enum AIFFWriter {
                 pending.removeAll(keepingCapacity: true)
             }
         }
+
+        var limiter: PeakLimiter?
+        var channels = 0
+        var sampleRate = 0.0
+        var limited: [Float] = []
+        try decode(asset, track: track) { samples, description in
+            if limiter == nil {
+                channels = Int(description.mChannelsPerFrame)
+                sampleRate = description.mSampleRate
+                guard channels > 0, sampleRate > 0 else { throw TaggingError.noAudio }
+                limiter = PeakLimiter(channels: channels, sampleRate: sampleRate)
+            }
+            limited.removeAll(keepingCapacity: true)
+            limiter?.process(samples, into: &limited)
+            try write(limited)
+        }
+        guard var finalLimiter = limiter else { throw TaggingError.noAudio }
+        limited.removeAll(keepingCapacity: true)
+        finalLimiter.finish(into: &limited)
+        try write(limited)
         guard dataBytes > 0 else { throw TaggingError.noAudio }
         try handle.write(contentsOf: pending)
 
@@ -75,7 +83,7 @@ enum AIFFWriter {
         guard formSize <= Int(UInt32.max) else { throw TaggingError.tooLong }
         try handle.seek(toOffset: 0)
         try handle.write(contentsOf: header(formSize: formSize, channels: channels, frames: dataBytes / (channels * 2), sampleRate: sampleRate, dataBytes: dataBytes))
-        return 20 * log10(Double(gain))
+        return finalLimiter.gainReductionDecibels
     }
 
     /// Calls `body` with every decoded buffer as interleaved 32-bit float samples.
@@ -126,7 +134,7 @@ enum AIFFWriter {
         }
     }
 
-    /// Rounds a float sample to 16 bits; anything still out of range is clamped rather than wrapped.
+    /// Rounds a float sample to 16 bits; anything out of range is clamped rather than wrapped.
     static func pcm16(_ sample: Float) -> Int16 {
         guard sample.isFinite else { return 0 }
         let scaled = (sample * 32767).rounded()

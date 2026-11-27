@@ -20,24 +20,26 @@ final class AIFFWriterTests: XCTestCase {
 
     /// The fixture is a near-full-scale square wave in AAC; decoding overshoots full scale by
     /// several dB, the way loud masters on SoundCloud do.
-    func testTurnsHotMastersDownInsteadOfClipping() async throws {
+    func testLimitsOvershootingPeaksInsteadOfClipping() async throws {
         let folder = try makeTemporaryFolder(self)
         let destination = folder.appendingPathComponent("hot.aiff")
 
-        let gain = try await AIFFWriter.convert(audio: try Fixtures.url("hot-aac", "mp4"), to: destination, metadata: TrackMetadata(title: "Hot", artist: "A", album: nil, artwork: nil))
-        XCTAssertLessThan(gain, -0.5)
+        let reduction = try await AIFFWriter.convert(audio: try Fixtures.url("hot-aac", "mp4"), to: destination, metadata: TrackMetadata(title: "Hot", artist: "A", album: nil, artwork: nil))
+        XCTAssertLessThan(reduction, -0.5)
 
         let samples = try pcmSamples(ofAIFF: destination)
         let loudest = samples.map { abs(Int($0)) }.max() ?? 0
         XCTAssertLessThanOrEqual(loudest, 32734, "no sample may sit on the 16-bit rails")
-        XCTAssertGreaterThan(loudest, 32000, "the level should only drop as far as needed")
+        XCTAssertGreaterThan(loudest, 32000, "peaks should be limited to just under full scale")
+        let duration = try await AVURLAsset(url: destination).load(.duration)
+        XCTAssertEqual(duration.seconds, 1.0, accuracy: 0.1)
     }
 
     func testLeavesTracksWithoutOvershootsAtTheirLevel() async throws {
         let folder = try makeTemporaryFolder(self)
         let destination = folder.appendingPathComponent("quiet.aiff")
-        let gain = try await AIFFWriter.convert(audio: try Fixtures.url("sine-untagged", "mp3"), to: destination, metadata: TrackMetadata(title: "Quiet", artist: "A", album: nil, artwork: nil))
-        XCTAssertEqual(gain, 0)
+        let reduction = try await AIFFWriter.convert(audio: try Fixtures.url("sine-untagged", "mp3"), to: destination, metadata: TrackMetadata(title: "Quiet", artist: "A", album: nil, artwork: nil))
+        XCTAssertEqual(reduction, 0)
     }
 
     /// Reads the 16-bit big-endian samples from the SSND chunk, which `AIFFWriter` always writes
