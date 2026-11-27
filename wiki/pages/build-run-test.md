@@ -1,0 +1,53 @@
+---
+title: Build, run and test
+type: guide
+summary: How to build the app with build.sh, run the unit and live tests, and what the CI workflow produces. Also covers the LF and exec-bit requirements for build.sh.
+tags: [build, test, ci]
+sources: []
+updated: 2026-11-27
+---
+
+# Build, run and test
+
+## Build
+
+- Run `xcode-select --install` once to get the Command Line Tools; Xcode itself isn't needed. If `swiftc` is
+  missing, `build.sh` stops and prints this hint.
+- `bash build.sh` builds `build/SoundCloud Downloader.app` for this Mac's architecture. `./build.sh --universal`
+  builds for arm64 and x86_64.
+- Double-click the app or drag it to Applications. An app built locally opens without a Gatekeeper prompt.
+- What the script does and why: [Build with build.sh](build-with-build-script.md).
+
+## Test
+
+- `swift test` runs the unit tests in `Tests/SoundCloudDownloaderTests/`: link parsing, stream selection, HLS
+  parsing, tagging and miscellaneous helpers. Fixtures are `hls-fmp4-sample.mp4` and `sine-untagged.mp3`. XCTest
+  is required, so this needs full Xcode, not only the Command Line Tools.
+- `SC_LIVE_TESTS=1 swift test --filter LiveSoundCloudTests` runs end-to-end tests against soundcloud.com:
+  - a public AAC track;
+  - a private MP3 track with an `s-` token;
+  - a playlist with more than 5 tracks.
+
+  These tests are skipped unless the variable is set. They print `LIVE:` lines with the file name, format, size
+  and duration.
+- `open Package.swift` opens the code in Xcode.
+
+## CI (`.github/workflows/build.yml`)
+
+The workflow runs on every push, pull request and manual trigger, on `macos-latest`:
+
+1. `swift test`.
+2. `./build.sh --universal`.
+3. The live tests, with `continue-on-error`: their results are informative and don't fail the run.
+4. A step that always runs and turns log lines into annotations: compiler errors and test failures
+   (`file:line:col: error:`) become `::error`, and `LIVE:` lines become `::notice`.
+5. The app is zipped with `ditto` and uploaded as the `SoundCloud-Downloader` artifact.
+
+The artifact isn't notarized, so its first launch needs right-click → Open.
+
+## Line endings and the exec bit
+
+- `.gitattributes` forces LF (`* text=auto eol=lf`; `*.mp3` and `*.mp4` are binary). A `build.sh` with CRLF
+  endings, as a Windows checkout would produce, fails in bash.
+- `build.sh` has the exec bit set in git, and CI depends on it because it runs `./build.sh`. When editing from
+  Windows, keep it: `git update-index --chmod=+x build.sh`.
