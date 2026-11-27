@@ -1,8 +1,8 @@
 ---
 title: Download queue and UI
 type: component
-summary: The single-window SwiftUI front end and DownloadQueue. Links are looked up one at a time, three tracks download at once, the user can Stop, Retry Failed or Clear Finished, and all state changes happen on the main thread.
-tags: [ui, swiftui, queue, concurrency]
+summary: The single-window SwiftUI front end and DownloadQueue. Links are looked up one at a time, three tracks download at once in the format chosen when they were added, rows link to the uploader's buy page, and all state changes happen on the main thread.
+tags: [ui, swiftui, queue, concurrency, aiff]
 sources: []
 updated: 2026-11-27
 ---
@@ -18,17 +18,24 @@ updated: 2026-11-27
 
 - A free-text editor for links. `LinkParser.links` finds and dedupes the soundcloud.com links in it. A link on a
   SoundCloud host the app doesn't handle becomes a failed row instead of being dropped.
-- Other controls: folder bar (Change…, Show), "Put each playlist in its own folder", Download (⌘↩), Stop, Retry
-  Failed and Clear Finished.
+- Other controls: folder bar (Change…, Show), a "Save as:" picker, "Put each playlist in its own folder",
+  Download (⌘↩), Stop, Retry Failed and Clear Finished.
 - Settings are kept in `@AppStorage`:
   - `outputFolderPath`, default `~/Music/SoundCloud` (`DownloadQueue.defaultFolder`).
   - `playlistsInSubfolders`, default on. The subfolder is named after the sanitized playlist title.
+  - `outputFormat`, default `.aiff` ([AIFF output format](aiff-output-format.md)).
+- A track row shows a link icon when the uploader set a buy / free-download page (`SCTrack.purchasePageURL`, from
+  `purchase_url`). That page is the realistic way to a better file than the stream. Only `http`/`https` URLs are
+  accepted, because the value is uploader-controlled.
+- With an empty list, the footer explains that free streams top out at AAC 160 kbps and points to the link icon.
 
 ## Queue
 
-- `add(text:folder:playlistsInSubfolders:)` adds one `.resolving` row per link and resolves the links **one at a
-  time**, which keeps the app well under the API rate limit. A playlist row is replaced by one row per track. Tracks
-  SoundCloud no longer returns become failed rows.
+- `add(text:folder:playlistsInSubfolders:format:)` adds one `.resolving` row per link and resolves the links **one
+  at a time**, which keeps the app well under the API rate limit. A playlist row is replaced by one row per track.
+  Tracks SoundCloud no longer returns become failed rows.
+- The output format is captured per row (`ResolveRequest.outputFormat`, then `TrackItem.outputFormat`), like the
+  folder. Changing the picker affects only links added afterwards, and Retry Failed keeps the row's original format.
 - `startWorkersIfNeeded` runs a `withTaskGroup` of `maxParallelDownloads = 3` workers. Each worker takes the next
   `.queued` row and runs the [Download pipeline](download-pipeline.md). When the group ends, it restarts itself if
   rows were queued in the meantime.

@@ -1,7 +1,7 @@
 ---
 title: SoundCloud API quirks
 type: gotcha
-summary: api-v2 behaviour the code depends on. Resolve needs strictly normalized URLs, playlists embed only 5 full tracks, private transcoding URLs are already signed, and tracks offer only a few presets.
+summary: api-v2 behaviour the code depends on. Resolve needs strictly normalized URLs, playlists embed only 5 full tracks, private transcoding URLs are already signed, tracks offer only a few presets (abr_sq answers 404), and purchase_url is untrusted.
 tags: [soundcloud, api]
 sources: []
 updated: 2026-11-27
@@ -24,7 +24,13 @@ something breaks, check again with the live tests ([Build, run and test](build-r
 - **Private tracks' transcoding URLs already contain `?secret_token=`.** Add `client_id` by merging query
   parameters (`Net.appendingQuery`). Appending `?client_id=…` produces a broken URL.
 - **Presets on offer.** Current tracks mostly offer only `aac_160k`, `aac_96k` and `abr_sq`. `aac_160k` is HLS fMP4:
-  an `EXT-X-MAP` `init.mp4` plus `data*.m4s` segments. Older tracks offer `mp3_0_0` as both HLS and progressive.
+  an `EXT-X-MAP` `init.mp4` plus `data*.m4s` segments, AAC-LC 44.1 kHz stereo, lowpassed at about 16 kHz (the
+  free-stream ceiling, see [Stream quality ranking](stream-quality-ranking.md)). Older tracks offer `mp3_0_0` as
+  both HLS and progressive.
+- **`abr_sq` is broken.** Its stream URL request answered 404 (checked on
+  `https://soundcloud.com/tetevide-tv/premiere-drumheller-xerox`), which confirms skipping `abr_*`.
+- **`purchase_url` is uploader-controlled.** It is the track's Buy / Free download link (Bandcamp, Hypeddit, …),
+  any string the uploader typed. `SCTrack.purchasePageURL` accepts only `http`/`https` before the UI opens it.
 - **`track_authorization` isn't needed.** The web player sends it, but the stream URL request works without it.
 - **`system-playlist` ids are strings.** `SCPlaylist` decodes `id` with `try?`, so for these playlists it is `nil`.
 - **Fields are omitted freely.** All model fields are optional and decoded with `.convertFromSnakeCase`.

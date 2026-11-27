@@ -22,9 +22,10 @@ enum OutputFormat: String, CaseIterable, Identifiable {
     }
 
     /// A file with one of these extensions counts as "already downloaded" in this format.
+    /// Opus can't be converted to AIFF, so an .opus file is the final result in both formats.
     var existingFileExtensions: [String] {
         switch self {
-        case .aiff: return ["aiff", "aif"]
+        case .aiff: return ["aiff", "aif", "opus"]
         case .original: return ["m4a", "mp3", "opus", "aac", "ts"]
         }
     }

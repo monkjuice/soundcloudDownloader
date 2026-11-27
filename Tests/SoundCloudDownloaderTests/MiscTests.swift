@@ -31,6 +31,10 @@ final class FileNamingTests: XCTestCase {
         XCTAssertEqual(FileNaming.existingAudioFile(baseName: "Artist - Song", extensions: streamed, in: folder), first)
         // Switching to AIFF fetches tracks again that were only saved as .m4a before.
         XCTAssertNil(FileNaming.existingAudioFile(baseName: "Artist - Song", extensions: OutputFormat.aiff.existingFileExtensions, in: folder))
+        // Opus-only tracks can't become AIFF, so their .opus file counts as done in AIFF mode too.
+        let opus = folder.appendingPathComponent("Other - Track.opus")
+        try Data().write(to: opus)
+        XCTAssertEqual(FileNaming.existingAudioFile(baseName: "Other - Track", extensions: OutputFormat.aiff.existingFileExtensions, in: folder), opus)
         XCTAssertEqual(FileNaming.availableURL(for: first).lastPathComponent, "Artist - Song (2).m4a")
 
         try Data().write(to: folder.appendingPathComponent("Artist - Song (2).m4a"))

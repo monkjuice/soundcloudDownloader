@@ -15,3 +15,12 @@ Append-only history of this wiki, newest entry at the bottom. Every entry starts
 - created: pages/soundcloud-api-quirks.md
 - created: pages/swift-5-5-compatibility.md
 - created: pages/build-run-test.md
+
+## [2026-11-27] update | v1.1: AIFF output by default, quality ceiling findings, buy-page link
+- created: pages/aiff-output-format.md
+- updated: pages/download-pipeline.md
+- updated: pages/download-queue-and-ui.md
+- updated: pages/stream-quality-ranking.md
+- updated: pages/soundcloud-api-quirks.md
+- updated: pages/build-run-test.md
+- updated: overview.md, index.md

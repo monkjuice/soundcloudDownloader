@@ -1,7 +1,7 @@
 ---
 title: Overview
 type: overview
-summary: "soundcloudDownloder at a glance: a dependency-free SwiftUI macOS app that saves SoundCloud tracks and playlists in the best quality SoundCloud streams."
+summary: "soundcloudDownloder at a glance: a dependency-free SwiftUI macOS app that saves SoundCloud tracks and playlists in the best quality SoundCloud streams, as DJ-ready AIFF by default."
 tags: [overview]
 sources: []
 updated: 2026-11-27
@@ -13,8 +13,11 @@ updated: 2026-11-27
 
 `SoundCloud Downloader.app` is a native SwiftUI app for macOS 12+. The user pastes track, playlist, private (`s-…`) or
 `on.soundcloud.com` links, picks a folder (default `~/Music/SoundCloud`) and clicks **Download**. Each track is
-saved as `Artist - Title.m4a` (or `.mp3`) and tagged with title, artist, album (the playlist title) and cover art, in
-the best quality SoundCloud streams anonymously. Nothing is re-encoded.
+saved as `Artist - Title.aiff` (default, for rekordbox and CDJs: the user DJs) or "as streamed" (`.m4a`/`.mp3`),
+and tagged with title, artist, album (the playlist title) and cover art. The audio is the best stream SoundCloud
+serves anonymously, never re-encoded lossily ([AIFF output format](pages/aiff-output-format.md)). That is AAC
+160 kbps at best, a SoundCloud limit; rows link to the uploader's buy page for better files. Current version: 1.1
+(`Resources/Info.plist`).
 
 Hard requirements from the user: no Python, no third-party dependencies, a double-clickable app, and no official
 API or login ("just stream and download"). So there is no sign-in feature, and Go+ HQ or original uploads are out
@@ -24,12 +27,13 @@ of reach. The target machine is a MacBook Air on macOS 12.1, which limits the to
 
 Pasted text → `LinkParser` → `DownloadQueue` resolves links one at a time through `SoundCloudClient` → one row
 per track → 3 parallel workers run `TrackDownloader` → `StreamSelector` picks the stream → HLS segments or a
-single file → `ID3Writer` / `M4AWriter` tag it → atomic move into the folder.
+single file → `AIFFWriter` converts and tags it (or `ID3Writer` / `M4AWriter` tag it as streamed) → atomic move
+into the folder.
 
 | Area | Code (`Sources/SoundCloudDownloader/`) | Page |
 |---|---|---|
 | API access | `SoundCloudClient.swift`, `Models.swift`, `LinkParser.swift` | [SoundCloud client](pages/soundcloud-client.md) |
-| One track | `TrackDownloader.swift`, `HLS.swift`, `Net.swift`, `Tagging.swift`, `FileNaming.swift` | [Download pipeline](pages/download-pipeline.md) |
+| One track | `TrackDownloader.swift`, `HLS.swift`, `Net.swift`, `AIFFWriter.swift`, `Tagging.swift`, `FileNaming.swift` | [Download pipeline](pages/download-pipeline.md) |
 | Stream choice | `StreamSelector.swift` | [Stream quality ranking](pages/stream-quality-ranking.md) |
 | Window and queue | `SoundCloudDownloaderApp.swift`, `ContentView.swift`, `DownloadQueue.swift` | [Download queue and UI](pages/download-queue-and-ui.md) |
 

@@ -1,23 +1,25 @@
 ---
 title: Download pipeline
 type: component
-summary: How TrackDownloader turns one track into a tagged file. It skips existing files, falls back to the next stream, downloads HLS or a single file, remuxes or tags, and moves the file into place atomically.
-tags: [download, hls, tagging, avfoundation, files]
+summary: How TrackDownloader turns one track into a tagged file. It skips files already saved in the chosen format, falls back to the next stream, downloads HLS or a single file, converts to AIFF or remuxes/tags as streamed, and moves the file into place atomically.
+tags: [download, hls, tagging, avfoundation, aiff, files]
 sources: []
 updated: 2026-11-27
 ---
 
 # Download pipeline
 
-`TrackDownloader.download(track:into:album:progress:)` in `Sources/SoundCloudDownloader/TrackDownloader.swift`. It
-uses `HLS.swift`, `Net.swift`, `Tagging.swift` and `FileNaming.swift`.
+`TrackDownloader.download(track:into:album:format:progress:)` in `Sources/SoundCloudDownloader/TrackDownloader.swift`.
+It uses `HLS.swift`, `Net.swift`, `AIFFWriter.swift`, `Tagging.swift` and `FileNaming.swift`. `format` is an
+`OutputFormat` ([AIFF output format](aiff-output-format.md)).
 
 ## Steps
 
 1. **Skip check.** `FileNaming.baseName` builds `Artist - Title`. If the title already contains ` - ` or starts
    with the artist name, it uses the title alone. The name is sanitized: `/` and `:` are removed, no leading dot,
-   at most 200 UTF-8 bytes. If `<baseName>.{m4a,mp3,opus,aac,ts}` already exists, the result is `.alreadyInFolder`.
-   This is why pasting a playlist again fetches only its new tracks.
+   at most 200 UTF-8 bytes. If `<baseName>.<ext>` exists for one of `format.existingFileExtensions` (`aiff`/`aif`/`opus`
+   for AIFF, `m4a`/`mp3`/`opus`/`aac`/`ts` as streamed), the result is `.alreadyInFolder`. This is why pasting a
+   playlist again fetches only its new tracks, and why switching format downloads everything again.
 2. **Stream choice.** `StreamSelector.candidates` returns the streams best first
    ([Stream quality ranking](stream-quality-ranking.md)). If a candidate fails, the next one is tried. Cancellation
    is the exception: it is rethrown immediately.
@@ -32,14 +34,23 @@ uses `HLS.swift`, `Net.swift`, `Tagging.swift` and `FileNaming.swift`.
      segment; otherwise it keeps the segments' own extension, which AVFoundation uses to identify the format.
      Segments are fetched with `Net.dataWithRetry`: 3 attempts, retrying URL errors and HTTP 5xx.
    - Progressive: `Net.download`, a cancellable download task that reports progress through KVO.
-5. **Tagging.** Tags are title, artist, album (the playlist title) and cover art (`t500x500` artwork, or the
-   uploader's avatar).
-   - MP3: `ID3Writer` writes a hand-built ID3v2.3 tag (UTF-16 text frames, `APIC` front cover) in front of the
-     audio and drops any existing ID3v2 tag. It uses v2.3 because Finder and Music read that version most reliably.
-   - AAC: `M4AWriter` runs an `AVAssetExportSession` with `AVAssetExportPresetPassthrough` to `.m4a` with iTunes
-     metadata. This remuxes the audio without re-encoding it. If the export fails, the raw file is kept untagged
-     and the format label gets ` (untagged)`.
-   - Opus: the file is moved as is, untagged.
+5. **Conversion and tagging.** Tags are title, artist, album (the playlist title) and cover art (`t500x500`
+   artwork, or the uploader's avatar).
+   - AIFF (default): `AIFFWriter.convert` reads the file with `AVAssetReader` as 16-bit **little-endian**
+     interleaved PCM and byte-swaps it, since AIFF is big-endian. It reserves the 54-byte header
+     (FORM + COMM + SSND header), streams the samples, appends an `ID3 ` chunk, then seeks back and writes the
+     header, because the sizes are only known at the end. COMM stores the sample rate as an 80-bit IEEE extended
+     float (`extended80`). Chunks must have an even length: the ID3 tag gets a pad byte that its chunk size doesn't
+     count, though the FORM size does. Any error other than cancellation falls back to the as-streamed path below,
+     with the label note `(AIFF failed: …)`; success adds `→ AIFF` to the label.
+   - As streamed, MP3: `ID3Writer` writes a hand-built ID3v2.3 tag (UTF-16 text frames, `APIC` front cover) in
+     front of the audio and drops any existing ID3v2 tag. It uses v2.3 because Finder and Music read that version
+     most reliably.
+   - As streamed, AAC: `M4AWriter` runs an `AVAssetExportSession` with `AVAssetExportPresetPassthrough` to `.m4a`
+     with iTunes metadata. This remuxes the audio without re-encoding it. If the export fails, the raw file is kept
+     untagged and the format label gets ` (untagged)`.
+   - Opus: the file is moved as is, untagged. In AIFF mode this happens through the fallback, since AVFoundation
+     can't decode Opus.
 6. **Move.** The file goes into the folder through `FileNaming.availableURL`, which picks `Name (2).ext` if the
    name is taken.
 

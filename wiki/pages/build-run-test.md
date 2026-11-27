@@ -1,7 +1,7 @@
 ---
 title: Build, run and test
 type: guide
-summary: How to build the app with build.sh, run the unit and live tests, and what the CI workflow produces. Also covers the LF and exec-bit requirements for build.sh.
+summary: How to build the app with build.sh, run the unit and live tests (including AIFF conversion), and what the CI workflow produces. Also covers the LF and exec-bit requirements for build.sh.
 tags: [build, test, ci]
 sources: []
 updated: 2026-11-27
@@ -21,10 +21,13 @@ updated: 2026-11-27
 ## Test
 
 - `swift test` runs the unit tests in `Tests/SoundCloudDownloaderTests/`: link parsing, stream selection, HLS
-  parsing, tagging and miscellaneous helpers. Fixtures are `hls-fmp4-sample.mp4` and `sine-untagged.mp3`. XCTest
-  is required, so this needs full Xcode, not only the Command Line Tools.
+  parsing, tagging, AIFF writing and miscellaneous helpers. Fixtures are `hls-fmp4-sample.mp4` and
+  `sine-untagged.mp3`. XCTest is required, so this needs full Xcode, not only the Command Line Tools.
+  - `AIFFWriterTests` converts both fixtures and checks the result by reading it back with AVFoundation (duration,
+    16-bit 44.1 kHz stereo PCM, ID3 title/artist/artwork) and by checking bytes (FORM size, even length). Its
+    MP3 case uses metadata chosen to make an odd-length ID3 tag, so the pad byte is exercised.
 - `SC_LIVE_TESTS=1 swift test --filter LiveSoundCloudTests` runs end-to-end tests against soundcloud.com:
-  - a public AAC track;
+  - a public AAC track (Flickermood), saved once as streamed (`.m4a`) and once as AIFF;
   - a private MP3 track with an `s-` token;
   - a playlist with more than 5 tracks.
 
