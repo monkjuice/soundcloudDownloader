@@ -1,7 +1,7 @@
 ---
 title: Build, run and test
 type: guide
-summary: How to build the app with build.sh, run the unit and live tests (including AIFF conversion and the peak limiter), and what the CI workflow produces. Also covers the LF and exec-bit requirements for build.sh.
+summary: How to build the app with build.sh, run the unit and live tests (including AIFF conversion and the peak limiter), what the CI workflow produces, and how to diagnose a failed CI run from its annotations without a GitHub login. Also covers the LF and exec-bit requirements for build.sh.
 tags: [build, test, ci]
 sources: []
 updated: 2026-11-27
@@ -55,11 +55,30 @@ The workflow runs on every push, pull request and manual trigger, on `macos-late
 1. `swift test`.
 2. `./build.sh --universal`.
 3. The live tests, with `continue-on-error`: their results are informative and don't fail the run.
-4. A step that always runs and turns log lines into annotations: compiler errors and test failures
-   (`file:line:col: error:`) become `::error`, and `LIVE:` lines become `::notice`.
+4. A step that always runs and turns the lines of `test.log`, `build.log` and `live.log` into annotations:
+   - compiler errors and test assertion failures (`file:line[:col]: error:`) become `::error`;
+   - crash and failure lines with no usable location become `::warning`: `Fatal error`, errors thrown out of a
+     test (XCTest reports them at `<unknown>:0: error`), `' failed (` test-case lines, `with N failures` and
+     `signal code`;
+   - `LIVE:` lines become `::notice`.
 5. The app is zipped with `ditto` and uploaded as the `SoundCloud-Downloader` artifact.
 
 The artifact isn't notarized, so its first launch needs right-click → Open.
+
+### Diagnosing a failed run without a GitHub login
+
+The Windows dev machine can't build or test Swift, so CI is the only place the tests run. Job logs need a
+signed-in account: the API answers 403 to anonymous requests. Two things are readable anonymously for this public
+repo, so diagnose failures with them:
+
+- step names and conclusions: `GET /repos/{owner}/{repo}/actions/jobs/{job_id}`;
+- check-run annotations (the job id is also its check-run id): `GET /repos/{owner}/{repo}/check-runs/{job_id}/annotations`.
+
+So a failure is only visible if the annotation step turns it into an annotation. The `::warning` patterns were
+added after the run for commit `2f351f7` failed in "Unit tests" with no annotation at all, because the failing line
+had no `file:line` location (most likely a crash or an error thrown from a test; the cause was still being
+investigated as of commit `8f73b07`). When a new failure type gets past the patterns, extend the `grep` in that
+step.
 
 ## Line endings and the exec bit
 

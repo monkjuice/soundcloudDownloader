@@ -24,7 +24,7 @@ The catalog of this wiki: every page, grouped by type, one line each (`- [Title]
 
 ## Guides
 
-- [Build, run and test](pages/build-run-test.md) — How to build the app with build.sh, run the unit and live tests (including AIFF conversion and the peak limiter), and what the CI workflow produces. Also covers the LF and exec-bit requirements for build.sh.
+- [Build, run and test](pages/build-run-test.md) — How to build the app with build.sh, run the unit and live tests (including AIFF conversion and the peak limiter), what the CI workflow produces, and how to diagnose a failed CI run from its annotations without a GitHub login. Also covers the LF and exec-bit requirements for build.sh.
 
 ## Conventions
 

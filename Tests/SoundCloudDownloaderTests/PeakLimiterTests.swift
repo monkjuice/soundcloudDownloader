@@ -43,7 +43,8 @@ final class PeakLimiterTests: XCTestCase {
     }
 
     func testLimitsASpikeWhereItIsAndLeavesEarlierAudioAlone() {
-        var input = tone(frames: 20000)
+        // Two seconds, so there is audio "a second later" to check the release against.
+        var input = tone(frames: Int(sampleRate) * 2)
         let spike = 10000
         input[spike * 2] = 2.0 // +6 dBFS, left channel only
         let result = limit(input)
