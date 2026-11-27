@@ -2,7 +2,7 @@
 title: Peak limiter
 type: component
 summary: PeakLimiter, the look-ahead brickwall limiter AIFFWriter runs on decoded float audio so overshooting peaks fit 16 bits. Ceiling 0.999, channels linked, 1.5 ms look-ahead, 50 ms release; output stays sample-aligned with the input and is bit-identical when nothing overshoots.
-tags: [audio, aiff, limiter, clipping]
+tags: [audio, aiff, limiter, clipping, avfoundation]
 sources: []
 updated: 2026-11-27
 ---
@@ -25,6 +25,12 @@ whole-track gain: [AIFF output format](aiff-output-format.md).
 No output sample can exceed the ceiling. Every gain inside a peak's moving average was computed while that peak
 was inside the hold window, so each one is at most the ratio the peak needs, and so is their average.
 
+That premise fails at the start of the audio, where the average still holds the initial placeholder gains of 1.0.
+So `init` primes the limiter with `leadingFrames` (`lookahead - 1`) silent frames that are never output (shared
+helper `pushSilence(frames:into:)`, also used by `finish`). Only frames in `[leadingFrames, leadingFrames +
+realFrames)` are emitted. Without priming, a peak in the first ~66 frames escaped: in the prototype a frame-0
+spike of 2.0 came out at 1.98, and at 0.999 with priming (fixed in commit 2f351f7).
+
 ## Interface
 
 - The audio is delayed by the look-ahead internally. `process(_:into:)` appends the frames that have left the
@@ -42,5 +48,9 @@ was inside the hold window, so each one is at most the ratio the peak needs, and
 - Audio that fits passes through bit-identical (tested), so quiet tracks are untouched and never boosted.
 - Release tuning (Node prototype on the user's track, 2026-11-27): 50 ms kept RMS at -9.82 dBFS and 200 ms gave
   -9.97, against -9.66 for the stream. A longer release costs loudness.
+- Prototype checks on ffmpeg-decoded audio can miss AVFoundation's decoder behaviour at the edges. The
+  start-of-audio hole above only surfaced when CI failed `testLimitsOvershootingPeaksInsteadOfClipping` with a
+  sample at 32768: AVFoundation's decode of `hot-aac.mp4` overshoots on sample 0, ffmpeg's (used by the Node
+  prototype) doesn't. Test edge cases on what AVFoundation actually decodes.
 
 Tests: `PeakLimiterTests` ([Build, run and test](build-run-test.md)).

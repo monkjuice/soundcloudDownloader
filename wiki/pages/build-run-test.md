@@ -29,12 +29,15 @@ updated: 2026-11-27
     MP3 case uses metadata chosen to make an odd-length ID3 tag, so the pad byte is exercised.
     `testLimitsOvershootingPeaksInsteadOfClipping`: `hot-aac.mp4` must report a reduction below -0.5 dB, and its
     loudest sample must fall between 32000 and 32734, just under full scale and off the rails. The quiet fixture
-    must report 0.
+    must report 0. `testLimiterCapsWhatAVFoundationDecodes` runs AVFoundation's decode of `hot-aac.mp4` through
+    the limiter and, on failure, reports the offending sample, its input frame and the decoder's buffer formats;
+    `AIFFWriter.decode(_:track:_:)` is internal rather than private for this test.
   - `PeakLimiterTests` uses synthetic stereo. Audio that fits must pass through unchanged, including inputs shorter
     than the look-ahead. A spike must be limited at its own position, with both channels getting the same gain
     and the audio before the look-ahead untouched, and the gain must recover within 1 s. Sparse overshoots must
     cost under 1 dB of RMS, where a whole-track turn-down would cost over 2 dB. Chunked processing must equal
-    processing everything at once.
+    processing everything at once. `testLimitsPeaksAtTheVeryStartAndEnd` puts peaks on frame 0, frame 15 and the
+    last sample, the edges where the moving average could miss them ([Peak limiter](peak-limiter.md)).
 - `SC_LIVE_TESTS=1 swift test --filter LiveSoundCloudTests` runs end-to-end tests against soundcloud.com:
   - a public AAC track (Flickermood), saved once as streamed (`.m4a`) and once as AIFF. Its AIFF needs
     limiting: under 1.1 its `LIVE:` line reported `-1.4 dB`;

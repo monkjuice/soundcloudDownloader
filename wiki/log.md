@@ -43,3 +43,7 @@ Append-only history of this wiki, newest entry at the bottom. Every entry starts
 - updated: pages/build-run-test.md (`PeakLimiterTests`, renamed hot-fixture test and its bounds, Flickermood needs limiting; summary)
 - updated: overview.md (version 1.2, `PeakLimiter.swift` row)
 - updated: index.md (new page; AIFF output format and Build, run and test summaries)
+
+## [2026-11-27] update | Peak limiter primed with silence so peaks in the first frames are limited
+- updated: pages/peak-limiter.md (priming with `leadingFrames` of silence and why; ffmpeg-vs-AVFoundation prototype gotcha; tags)
+- updated: pages/build-run-test.md (`testLimitsPeaksAtTheVeryStartAndEnd`, `testLimiterCapsWhatAVFoundationDecodes`, `decode` made internal for tests)
