@@ -35,3 +35,11 @@ Append-only history of this wiki, newest entry at the bottom. Every entry starts
 - updated: pages/stream-quality-ranking.md (web player plays `aac_160k` for free listeners)
 - updated: pages/build-run-test.md (`hot-aac.mp4` fixture and what AIFFWriterTests asserts)
 - updated: index.md (AIFF output format summary)
+
+## [2026-11-27] update | v1.2: look-ahead peak limiter replaces the whole-track turn-down in AIFF conversion
+- created: pages/peak-limiter.md (algorithm, why it never exceeds the ceiling, in-place output, release snap gotcha, release tuning)
+- updated: pages/aiff-output-format.md (1.1 turn-down replaced by limiter; prototype measurements, trade-off, Flickermood; summary)
+- updated: pages/download-pipeline.md (single float decode through `PeakLimiter`, new label text)
+- updated: pages/build-run-test.md (`PeakLimiterTests`, renamed hot-fixture test and its bounds, Flickermood needs limiting; summary)
+- updated: overview.md (version 1.2, `PeakLimiter.swift` row)
+- updated: index.md (new page; AIFF output format and Build, run and test summaries)

@@ -14,6 +14,11 @@ import Foundation
 /// that average is at most the one a peak needs, so no output sample exceeds `ceiling`. The
 /// audio is delayed by the look-ahead internally; `process` + `finish` return every frame,
 /// in place.
+///
+/// That guarantee only holds if the gains averaged for a frame were all computed with that frame
+/// in view, which is not true at the very start of the audio. So the limiter is primed with
+/// `lookahead - 1` frames of silence that are never output. Without them, a peak in the first
+/// 1.5 ms passed almost unlimited (AVFoundation's decode of a test file overshoots on sample 0).
 struct PeakLimiter {
     let channels: Int
     let ceiling: Float
@@ -40,6 +45,13 @@ struct PeakLimiter {
         ratios = [Float](repeating: 1, count: lookahead)
         envelope = [Double](repeating: 1, count: lookahead)
         envelopeSum = Double(lookahead)
+        var discarded: [Float] = []
+        pushSilence(frames: leadingFrames, into: &discarded)
+    }
+
+    /// Silent frames fed before the audio (see the type's documentation); never output.
+    private var leadingFrames: Int {
+        lookahead - 1
     }
 
     /// The deepest gain reduction applied so far, in dB (0 when nothing needed limiting).
@@ -58,9 +70,13 @@ struct PeakLimiter {
 
     /// Appends the frames still held in the look-ahead. Call once, after the last `process`.
     mutating func finish(into output: inout [Float]) {
+        pushSilence(frames: lookahead - 1, into: &output)
+    }
+
+    private mutating func pushSilence(frames: Int, into output: inout [Float]) {
         let silence = [Float](repeating: 0, count: channels)
         silence.withUnsafeBufferPointer { (buffer: UnsafeBufferPointer<Float>) -> Void in
-            for _ in 0..<(lookahead - 1) {
+            for _ in 0..<frames {
                 step(buffer, offset: 0, isReal: false, into: &output)
             }
         }
@@ -105,7 +121,8 @@ struct PeakLimiter {
         envelope[envelopeSlot] = Double(smoothed)
         let gain = Float(envelopeSum / Double(lookahead))
 
-        guard frame < realFrames else { return }
+        // Only frames of real audio are output: not the leading or trailing silence.
+        guard frame >= leadingFrames && frame < leadingFrames + realFrames else { return }
         smallestGain = Swift.min(smallestGain, gain)
         let start = (frame % lookahead) * channels
         for channel in 0..<channels {

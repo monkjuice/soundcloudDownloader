@@ -16,7 +16,7 @@ updated: 2026-11-27
 saved as `Artist - Title.aiff` (default, for rekordbox and CDJs: the user DJs) or "as streamed" (`.m4a`/`.mp3`),
 and tagged with title, artist, album (the playlist title) and cover art. The audio is the best stream SoundCloud
 serves anonymously, never re-encoded lossily ([AIFF output format](pages/aiff-output-format.md)). That is AAC
-160 kbps at best, a SoundCloud limit; rows link to the uploader's buy page for better files. Current version: 1.1
+160 kbps at best, a SoundCloud limit; rows link to the uploader's buy page for better files. Current version: 1.2
 (`Resources/Info.plist`).
 
 Hard requirements from the user: no Python, no third-party dependencies, a double-clickable app, and no official
@@ -34,6 +34,7 @@ into the folder.
 |---|---|---|
 | API access | `SoundCloudClient.swift`, `Models.swift`, `LinkParser.swift` | [SoundCloud client](pages/soundcloud-client.md) |
 | One track | `TrackDownloader.swift`, `HLS.swift`, `Net.swift`, `AIFFWriter.swift`, `Tagging.swift`, `FileNaming.swift` | [Download pipeline](pages/download-pipeline.md) |
+| Peaks above full scale | `PeakLimiter.swift` | [Peak limiter](pages/peak-limiter.md) |
 | Stream choice | `StreamSelector.swift` | [Stream quality ranking](pages/stream-quality-ranking.md) |
 | Window and queue | `SoundCloudDownloaderApp.swift`, `ContentView.swift`, `DownloadQueue.swift` | [Download queue and UI](pages/download-queue-and-ui.md) |
 

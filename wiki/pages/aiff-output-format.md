@@ -1,8 +1,8 @@
 ---
 title: AIFF output format
 type: decision
-summary: Tracks are saved as 16-bit AIFF with an ID3 chunk by default, because the user DJs with rekordbox and CDJs and reported .m4a not working there; AIFF plays on every CDJ generation. Loud tracks whose decoded peaks exceed full scale are turned down just enough not to clip. "As streamed" keeps the old .m4a/.mp3 output. WAV, ALAC and MP3 320 were rejected.
-tags: [audio, aiff, output, rekordbox, clipping, decision]
+summary: Tracks are saved as 16-bit AIFF with an ID3 chunk by default, because the user DJs with rekordbox and CDJs and reported .m4a not working there; AIFF plays on every CDJ generation. Decoded peaks above full scale go through a look-ahead limiter rather than being clipped or the whole track turned down. "As streamed" keeps the old .m4a/.mp3 output. WAV, ALAC and MP3 320 were rejected.
+tags: [audio, aiff, output, rekordbox, clipping, limiter, decision]
 sources: []
 updated: 2026-11-27
 ---
@@ -25,7 +25,7 @@ rekordbox/CDJs". The user DJs. The quality complaint can't be fixed without a lo
 - Decoding to PCM loses nothing more than the stream already lost, as long as overshooting peaks are not clipped
   (next section). It can't add quality back either; the UI says so (the help text on the picker and the footer).
 
-## Loud tracks are turned down
+## Overshooting peaks are limited
 
 Found 2026-11-27, when the user said the track sounds good when streamed on soundcloud.com:
 
@@ -36,11 +36,23 @@ Found 2026-11-27, when the user said the track sounds good when streamed on soun
   over full scale). The browser keeps them in float; the first AIFF version decoded straight to 16-bit integers
   and clipped every one of them. That was a real quality loss.
 
-Fix: `AIFFWriter.convert` decodes to 32-bit float twice. Pass 1 finds the peak; pass 2 writes with
-`gain = peak > 0.999 ? 0.999 / peak : 1`. Quiet tracks are never boosted. `convert` returns the gain in dB, and
-below -0.05 dB the row's format label reads `→ AIFF, -2.3 dB to avoid clipping` (README explains it too). Don't
-go back to a 16-bit `AVAssetReader` decode: it clips the overshoot before the app sees it. The as-streamed `.m4a`
-is a passthrough and needs no fix.
+History of the fix:
+
+- **1.1 (replaced)**: decode to float twice and scale the whole track by `0.999 / peak`. Clipping was gone, but
+  the user reported "improved a lot, but the volume is a little bit lower": their track lost 2.3 dB. The CI live
+  test showed that Flickermood needed it too (-1.4 dB).
+- **1.2 (current)**: a single float decode, run through [`PeakLimiter`](peak-limiter.md), then `pcm16`. The
+  algorithm was prototyped in Node on the user's decoded track first. RMS was -9.66 dBFS for the stream, -11.93
+  after the 1.1 turn-down and -9.82 with the limiter. The peak stayed at -0.01 dBFS, with 0 samples over full
+  scale and no alignment lag.
+
+`convert` returns the deepest reduction in dB. Below -0.05 dB the row's format label reads
+`→ AIFF, peaks limited by 2.3 dB`, and the README explains it.
+
+Trade-off: a limiter does change the waveform for a few milliseconds around each peak, as mastering limiters do.
+At reductions of a few dB this is far less audible than clipping, and it keeps the loudness. A whole-track
+turn-down is cleaner but quieter, and the user noticed. Don't go back to a 16-bit `AVAssetReader` decode: it clips
+the overshoot before the app sees it. The as-streamed `.m4a` is a passthrough and needs no fix.
 
 Still open: if the user has Go+ (or a DJ plan), their player streams HQ AAC 256k, which would explain "sounds better
 on SoundCloud"; not confirmed with the user ([Stream quality ranking](stream-quality-ranking.md)).
@@ -51,11 +63,12 @@ on SoundCloud"; not confirmed with the user ([Stream quality ranking](stream-qua
 - **ALAC in `.m4a`**: it is the extension the user complained about, and older CDJs can't play it.
 - **MP3 320**: macOS has no MP3 encoder (it would need a dependency), and it adds another lossy generation on top
   of the AAC stream.
+- **Whole-track turn-down for overshoots** (1.1): it costs the full overshoot in loudness (see above).
 
 ## Consequences
 
-- The stream is decoded twice, so conversion takes about twice the decode time. A turned-down AIFF is quieter
-  than the as-streamed file of the same track.
+- A limited AIFF stays close to the loudness of the stream (within 0.2 dB on the user's track). Its peaks
+  differ slightly from the float decode.
 - Files take about 10 MB per minute. An AIFF can't exceed 4 GB (32-bit chunk sizes); `TaggingError.tooLong` is
   thrown beyond that.
 - If conversion fails, the track is saved as streamed and the row's format label reads `(AIFF failed: …)`. This
@@ -65,6 +78,6 @@ on SoundCloud"; not confirmed with the user ([Stream quality ranking](stream-qua
   that exist only as `.m4a`/`.mp3`, and the other way round. `.opus` counts in both because Opus can never become
   AIFF. Remaining pitfall: a track whose AIFF conversion unexpectedly fell back to `.m4a`/`.mp3` is not found in
   AIFF mode, so pasting the playlist again downloads it again as `Name (2).ext`.
-- Shipped in version 1.1 (build 2, `Resources/Info.plist`).
+- AIFF shipped in version 1.1 (build 2) and the limiter in 1.2 (build 3), per `Resources/Info.plist`.
 
 Related: [Download queue and UI](download-queue-and-ui.md) (the Save as picker).

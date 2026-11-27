@@ -35,6 +35,40 @@ final class AIFFWriterTests: XCTestCase {
         XCTAssertEqual(duration.seconds, 1.0, accuracy: 0.1)
     }
 
+    /// Feeds AVFoundation's own decode of the hot fixture straight into the limiter and reports
+    /// in detail if any sample still exceeds the ceiling.
+    func testLimiterCapsWhatAVFoundationDecodes() async throws {
+        let asset = AVURLAsset(url: try Fixtures.url("hot-aac", "mp4"))
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        let track = try XCTUnwrap(tracks.first)
+        var limiter: PeakLimiter?
+        var input: [Float] = []
+        var output: [Float] = []
+        var buffers: [String] = []
+        try AIFFWriter.decode(asset, track: track) { samples, description in
+            if limiter == nil {
+                limiter = PeakLimiter(channels: Int(description.mChannelsPerFrame), sampleRate: description.mSampleRate)
+            }
+            if buffers.count < 6 {
+                buffers.append("\(samples.count) floats, \(description.mChannelsPerFrame) ch, \(description.mSampleRate) Hz, \(description.mBytesPerFrame) B/frame, flags \(description.mFormatFlags)")
+            }
+            input.append(contentsOf: samples)
+            limiter?.process(samples, into: &output)
+        }
+        var finished = try XCTUnwrap(limiter)
+        finished.finish(into: &output)
+
+        XCTAssertEqual(output.count, input.count, "buffers: \(buffers)")
+        let magnitudes = output.map { abs($0) }
+        let loudest = magnitudes.max() ?? 0
+        if loudest > 0.999 + 1e-6, let index = magnitudes.firstIndex(of: loudest) {
+            let channels = finished.channels
+            let frame = index / channels
+            let frameInput = (0..<channels).map { input[frame * channels + $0] }
+            XCTFail("output \(output[index]) at sample \(index) (frame \(frame)); input frame \(frameInput), output frame \((0..<channels).map { output[frame * channels + $0] }); input peak \(input.map { abs($0) }.max() ?? 0); \(input.count) samples; buffers: \(buffers)")
+        }
+    }
+
     func testLeavesTracksWithoutOvershootsAtTheirLevel() async throws {
         let folder = try makeTemporaryFolder(self)
         let destination = folder.appendingPathComponent("quiet.aiff")

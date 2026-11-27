@@ -87,7 +87,7 @@ enum AIFFWriter {
     }
 
     /// Calls `body` with every decoded buffer as interleaved 32-bit float samples.
-    private static func decode(
+    static func decode(
         _ asset: AVAsset,
         track: AVAssetTrack,
         _ body: (UnsafeBufferPointer<Float>, AudioStreamBasicDescription) throws -> Void

@@ -63,6 +63,19 @@ final class PeakLimiterTests: XCTestCase {
         XCTAssertEqual(result.reductionDecibels, 20 * log10(0.999 / 2.0), accuracy: 0.05)
     }
 
+    /// Peaks within the look-ahead of the start or end are where the smoothing has the least
+    /// history; the first version let a peak on frame 0 through almost unlimited.
+    func testLimitsPeaksAtTheVeryStartAndEnd() {
+        var input = tone(frames: 3000)
+        input[0] = 2.0
+        input[15] = -1.8
+        input[input.count - 1] = 1.7
+        let result = limit(input)
+        XCTAssertEqual(result.output.count, input.count)
+        XCTAssertLessThanOrEqual(result.output.map { abs($0) }.max() ?? 0, 0.999 + 1e-6)
+        XCTAssertEqual(result.output[0], 0.999, accuracy: 1e-4)
+    }
+
     func testKeepsTheOverallLevelWhenOnlyAFewPeaksOvershoot() {
         // Short overshoots twice a second, like kick drums on a loud master.
         var input = tone(frames: Int(sampleRate) * 4)

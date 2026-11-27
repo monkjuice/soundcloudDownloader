@@ -1,7 +1,7 @@
 ---
 title: Build, run and test
 type: guide
-summary: How to build the app with build.sh, run the unit and live tests (including AIFF conversion), and what the CI workflow produces. Also covers the LF and exec-bit requirements for build.sh.
+summary: How to build the app with build.sh, run the unit and live tests (including AIFF conversion and the peak limiter), and what the CI workflow produces. Also covers the LF and exec-bit requirements for build.sh.
 tags: [build, test, ci]
 sources: []
 updated: 2026-11-27
@@ -21,15 +21,23 @@ updated: 2026-11-27
 ## Test
 
 - `swift test` runs the unit tests in `Tests/SoundCloudDownloaderTests/`: link parsing, stream selection, HLS
-  parsing, tagging, AIFF writing and miscellaneous helpers. Fixtures are `hls-fmp4-sample.mp4`,
+  parsing, tagging, AIFF writing, peak limiting and miscellaneous helpers. Fixtures are `hls-fmp4-sample.mp4`,
   `sine-untagged.mp3` and `hot-aac.mp4` (1 s near-full-scale square wave in fragmented AAC that decodes to about
   +3.8 dBFS). XCTest is required, so this needs full Xcode, not only the Command Line Tools.
   - `AIFFWriterTests` converts the fixtures and checks the result by reading it back with AVFoundation (duration,
     16-bit 44.1 kHz stereo PCM, ID3 title/artist/artwork) and by checking bytes (FORM size, even length). Its
-    MP3 case uses metadata chosen to make an odd-length ID3 tag, so the pad byte is exercised. `hot-aac.mp4` must
-    get a negative gain and no sample on the 16-bit rails; the quiet fixtures must keep gain 0.
+    MP3 case uses metadata chosen to make an odd-length ID3 tag, so the pad byte is exercised.
+    `testLimitsOvershootingPeaksInsteadOfClipping`: `hot-aac.mp4` must report a reduction below -0.5 dB, and its
+    loudest sample must fall between 32000 and 32734, just under full scale and off the rails. The quiet fixture
+    must report 0.
+  - `PeakLimiterTests` uses synthetic stereo. Audio that fits must pass through unchanged, including inputs shorter
+    than the look-ahead. A spike must be limited at its own position, with both channels getting the same gain
+    and the audio before the look-ahead untouched, and the gain must recover within 1 s. Sparse overshoots must
+    cost under 1 dB of RMS, where a whole-track turn-down would cost over 2 dB. Chunked processing must equal
+    processing everything at once.
 - `SC_LIVE_TESTS=1 swift test --filter LiveSoundCloudTests` runs end-to-end tests against soundcloud.com:
-  - a public AAC track (Flickermood), saved once as streamed (`.m4a`) and once as AIFF;
+  - a public AAC track (Flickermood), saved once as streamed (`.m4a`) and once as AIFF. Its AIFF needs
+    limiting: under 1.1 its `LIVE:` line reported `-1.4 dB`;
   - a private MP3 track with an `s-` token;
   - a playlist with more than 5 tracks.
 

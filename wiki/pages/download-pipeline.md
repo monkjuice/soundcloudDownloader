@@ -2,7 +2,7 @@
 title: Download pipeline
 type: component
 summary: How TrackDownloader turns one track into a tagged file. It skips files already saved in the chosen format, falls back to the next stream, downloads HLS or a single file, converts to AIFF or remuxes/tags as streamed, and moves the file into place atomically.
-tags: [download, hls, tagging, avfoundation, aiff, clipping, files]
+tags: [download, hls, tagging, avfoundation, aiff, clipping, limiter, files]
 sources: []
 updated: 2026-11-27
 ---
@@ -10,7 +10,7 @@ updated: 2026-11-27
 # Download pipeline
 
 `TrackDownloader.download(track:into:album:format:progress:)` in `Sources/SoundCloudDownloader/TrackDownloader.swift`.
-It uses `HLS.swift`, `Net.swift`, `AIFFWriter.swift`, `Tagging.swift` and `FileNaming.swift`. `format` is an
+It uses `HLS.swift`, `Net.swift`, `AIFFWriter.swift`, `PeakLimiter.swift`, `Tagging.swift` and `FileNaming.swift`. `format` is an
 `OutputFormat` ([AIFF output format](aiff-output-format.md)).
 
 ## Steps
@@ -37,16 +37,17 @@ It uses `HLS.swift`, `Net.swift`, `AIFFWriter.swift`, `Tagging.swift` and `FileN
    - Progressive: `Net.download`, a cancellable download task that reports progress through KVO.
 5. **Conversion and tagging.** Tags are title, artist, album (the playlist title) and cover art (`t500x500`
    artwork, or the uploader's avatar).
-   - AIFF (default): `AIFFWriter.convert` reads the file with `AVAssetReader` as interleaved 32-bit float PCM, in
-     two passes (`decode(_:track:_:)`). Pass 1 finds the peak; pass 2 scales by `gain = peak > 0.999 ? 0.999 / peak : 1`
-     and writes big-endian 16-bit samples through `pcm16` (round, clamp rather than wrap, NaN → 0). Float is
-     required because lossy decoding overshoots full scale ([AIFF output format](aiff-output-format.md)). It
+   - AIFF (default): `AIFFWriter.convert` reads the file once with `AVAssetReader` as interleaved 32-bit float
+     PCM (`decode(_:track:_:)`). Every buffer goes through a [`PeakLimiter`](peak-limiter.md), which is created from
+     the first buffer's channel count and sample rate and flushed with `finish` at the end. Then big-endian 16-bit
+     samples are written through `pcm16` (round, clamp rather than wrap, NaN → 0). Float is required because lossy
+     decoding overshoots full scale ([AIFF output format](aiff-output-format.md)). It
      reserves the 54-byte header (FORM + COMM + SSND header), streams the samples, appends an `ID3 ` chunk, then
      seeks back and writes the header, because the sizes are only known at the end. COMM stores the sample rate as
      an 80-bit IEEE extended float (`extended80`). Chunks must have an even length: the ID3 tag gets a pad byte
      that its chunk size doesn't count, though the FORM size does. Any error other than cancellation falls back to
      the as-streamed path below, with the label note `(AIFF failed: …)`. Success adds `→ AIFF` to the label, or
-     `→ AIFF, -2.3 dB to avoid clipping` when the returned gain is below -0.05 dB.
+     `→ AIFF, peaks limited by 2.3 dB` when the returned deepest reduction is below -0.05 dB.
    - As streamed, MP3: `ID3Writer` writes a hand-built ID3v2.3 tag (UTF-16 text frames, `APIC` front cover) in
      front of the audio and drops any existing ID3v2 tag. It uses v2.3 because Finder and Music read that version
      most reliably.
