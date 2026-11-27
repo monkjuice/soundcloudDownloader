@@ -51,3 +51,6 @@ Append-only history of this wiki, newest entry at the bottom. Every entry starts
 ## [2026-11-27] update | CI annotates crashes and location-less test failures as warnings
 - updated: pages/build-run-test.md (CI annotation step's new `::warning` patterns; new "Diagnosing a failed run without a GitHub login" section: logs need sign-in, job conclusions and check-run annotations don't; 2f351f7 motivation; summary)
 - updated: index.md (Build, run and test summary)
+
+## [2026-11-27] update | Cause of the 2f351f7 unit-test failure: out-of-range read in a PeakLimiterTests test
+- updated: pages/build-run-test.md (cause found via 8f73b07 annotations, fixed in efdd034 with 2 s of input; a crash silences later test classes, which run alphabetically; AIFF tests confirmed the 2f351f7 limiter fix)

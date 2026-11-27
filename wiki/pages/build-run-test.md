@@ -74,11 +74,20 @@ repo, so diagnose failures with them:
 - step names and conclusions: `GET /repos/{owner}/{repo}/actions/jobs/{job_id}`;
 - check-run annotations (the job id is also its check-run id): `GET /repos/{owner}/{repo}/check-runs/{job_id}/annotations`.
 
-So a failure is only visible if the annotation step turns it into an annotation. The `::warning` patterns were
-added after the run for commit `2f351f7` failed in "Unit tests" with no annotation at all, because the failing line
-had no `file:line` location (most likely a crash or an error thrown from a test; the cause was still being
-investigated as of commit `8f73b07`). When a new failure type gets past the patterns, extend the `grep` in that
-step.
+So a failure is only visible if the annotation step turns it into an annotation. When a new failure type gets past
+the patterns, extend the `grep` in that step.
+
+The `::warning` patterns were added after the run for commit `2f351f7` failed in "Unit tests" with no annotation at
+all. With them, the run for `8f73b07` showed the cause: `Swift/ContiguousArrayBuffer.swift:692: Fatal error: Index
+out of range` and xctest "exited with unexpected signal code 5".
+`testLimitsASpikeWhereItIsAndLeavesEarlierAudioAlone` checked the output 1 s after its spike, but its input was only
+0.45 s long; commit `efdd034` gave it 2 s of audio. The crash had been there since `5cfc817`, where only an AIFF
+assertion failure was annotated.
+
+**A crash ends the whole test process**, so test classes that would have run after it report nothing at all.
+XCTest runs classes alphabetically (`AIFFWriterTests` first, `PeakLimiterTests` near the end), so "no failures" only
+counts for classes that ran before the crash. In `8f73b07` the AIFF tests ran before it and passed, which confirmed
+the start-of-track limiter fix (`2f351f7`) on AVFoundation's decode.
 
 ## Line endings and the exec bit
 
