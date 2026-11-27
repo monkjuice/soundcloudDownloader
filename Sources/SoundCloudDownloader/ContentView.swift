@@ -5,6 +5,7 @@ struct ContentView: View {
     @EnvironmentObject private var queue: DownloadQueue
     @AppStorage("outputFolderPath") private var outputFolderPath = DownloadQueue.defaultFolder.path
     @AppStorage("playlistsInSubfolders") private var playlistsInSubfolders = true
+    @AppStorage("outputFormat") private var outputFormat: OutputFormat = .aiff
     @State private var linksText = ""
     @State private var inputMessage: String?
 
@@ -16,6 +17,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             linksEditor
             folderBar
+            optionsBar
             actionBar
             Divider()
             if queue.items.isEmpty {
@@ -70,6 +72,19 @@ struct ContentView: View {
             Button("Change…", action: chooseFolder)
             Button("Show", action: showFolder)
             Spacer()
+        }
+    }
+
+    private var optionsBar: some View {
+        HStack(spacing: 8) {
+            Picker("Save as:", selection: $outputFormat) {
+                ForEach(OutputFormat.allCases) { format in
+                    Text(format.title).tag(format)
+                }
+            }
+            .fixedSize()
+            .help("AIFF is uncompressed (about 10 MB per minute) and works everywhere a DJ needs it. It keeps the streamed quality; it can't add quality SoundCloud didn't send.")
+            Spacer()
             Toggle("Put each playlist in its own folder", isOn: $playlistsInSubfolders)
         }
     }
@@ -119,7 +134,7 @@ struct ContentView: View {
 
     private var footerText: String {
         guard !queue.items.isEmpty else {
-            return "Saves the best quality SoundCloud streams: usually AAC 160 kbps (.m4a), otherwise MP3 128 kbps."
+            return "Free SoundCloud streams top out at AAC 160 kbps. For better files, use the uploader's buy / download page (the link icon next to a track)."
         }
         var text = "\(queue.savedCount) of \(queue.items.count) saved"
         if queue.failedCount > 0 {
@@ -138,7 +153,7 @@ struct ContentView: View {
             inputMessage = "Can't use the download folder: \(error.localizedDescription)"
             return
         }
-        if queue.add(text: linksText, folder: folder, playlistsInSubfolders: playlistsInSubfolders) {
+        if queue.add(text: linksText, folder: folder, playlistsInSubfolders: playlistsInSubfolders, format: outputFormat) {
             linksText = ""
             inputMessage = nil
         } else {
@@ -191,6 +206,12 @@ struct TrackRow: View {
                 }
             }
             Spacer(minLength: 8)
+            if let page = item.purchaseURL {
+                Link(destination: page) {
+                    Image(systemName: "link")
+                }
+                .help("Open the uploader's buy / download page (\(page.host ?? page.absoluteString)), where a better-quality file is often available.")
+            }
             statusAccessory
         }
         .padding(.vertical, 4)

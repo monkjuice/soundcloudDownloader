@@ -10,12 +10,21 @@ final class LiveSoundCloudTests: XCTestCase {
     }
 
     func testDownloadsAnAACTrackEndToEnd() async throws {
+        try await downloadFlickermood(as: .original, expectedExtension: "m4a", minimumSize: 1_000_000)
+    }
+
+    func testDownloadsAnAACTrackAsAIFF() async throws {
+        // 16-bit stereo 44.1 kHz is about 10 MB per minute.
+        try await downloadFlickermood(as: .aiff, expectedExtension: "aiff", minimumSize: 30_000_000)
+    }
+
+    private func downloadFlickermood(as outputFormat: OutputFormat, expectedExtension: String, minimumSize: Int) async throws {
         let client = SoundCloudClient()
         guard case .track(let track) = try await client.resolve(URL(string: "https://soundcloud.com/forss/flickermood")!) else {
             return XCTFail("Expected a track")
         }
         let folder = try makeTemporaryFolder(self)
-        let outcome = try await TrackDownloader(client: client).download(track: track, into: folder, album: nil) { _ in }
+        let outcome = try await TrackDownloader(client: client).download(track: track, into: folder, album: nil, format: outputFormat) { _ in }
         guard case .saved(let file, let format) = outcome else {
             return XCTFail("Expected a new file, got \(outcome)")
         }
@@ -25,10 +34,10 @@ final class LiveSoundCloudTests: XCTestCase {
         let size = try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int ?? 0
         print("LIVE: \(file.lastPathComponent) | \(format) | \(size) bytes | \(String(format: "%.1f", duration)) s | title: \(title ?? "-")")
 
-        XCTAssertEqual(file.pathExtension, "m4a")
+        XCTAssertEqual(file.pathExtension, expectedExtension)
         XCTAssertEqual(title, "Flickermood")
         XCTAssertEqual(duration, Double(track.duration ?? 0) / 1000, accuracy: 2)
-        XCTAssertGreaterThan(size, 1_000_000)
+        XCTAssertGreaterThan(size, minimumSize)
     }
 
     func testDownloadsAPrivateMP3TrackEndToEnd() async throws {
@@ -38,7 +47,7 @@ final class LiveSoundCloudTests: XCTestCase {
             return XCTFail("Expected a track")
         }
         let folder = try makeTemporaryFolder(self)
-        let outcome = try await TrackDownloader(client: client).download(track: track, into: folder, album: nil) { _ in }
+        let outcome = try await TrackDownloader(client: client).download(track: track, into: folder, album: nil, format: .original) { _ in }
         guard case .saved(let file, let format) = outcome else {
             return XCTFail("Expected a new file, got \(outcome)")
         }

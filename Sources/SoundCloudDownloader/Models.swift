@@ -46,6 +46,9 @@ struct SCTrack: Decodable {
     let user: SCUser?
     let publisherMetadata: SCPublisherMetadata?
     let media: SCMedia?
+    /// The track's "Buy" / "Free download" link (Bandcamp, Beatport, Hypeddit, …), if the uploader set one.
+    let purchaseUrl: String?
+    let purchaseTitle: String?
 }
 
 extension SCTrack {
@@ -55,6 +58,14 @@ extension SCTrack {
 
     var displayArtist: String {
         nonEmpty(publisherMetadata?.artist) ?? nonEmpty(user?.username) ?? "Unknown Artist"
+    }
+
+    /// Only http(s) links; the value comes from the uploader.
+    var purchasePageURL: URL? {
+        guard let raw = nonEmpty(purchaseUrl), let url = URL(string: raw), url.scheme == "https" || url.scheme == "http" else {
+            return nil
+        }
+        return url
     }
 
     /// Artwork (or the uploader's avatar) at one of SoundCloud's fixed sizes, e.g. "t500x500".

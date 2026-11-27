@@ -1,9 +1,6 @@
 import Foundation
 
 enum FileNaming {
-    /// Extensions this app can produce; a file with any of them counts as "already downloaded".
-    static let audioExtensions = ["m4a", "mp3", "opus", "aac", "ts"]
-
     /// "Artist - Title", unless the title already names the artist, as SoundCloud titles often do
     /// ("Artist - Song").
     static func baseName(artist: String, title: String) -> String {
@@ -30,8 +27,8 @@ enum FileNaming {
         return name.isEmpty ? "Untitled" : name
     }
 
-    static func existingAudioFile(baseName: String, in directory: URL) -> URL? {
-        for ext in audioExtensions {
+    static func existingAudioFile(baseName: String, extensions: [String], in directory: URL) -> URL? {
+        for ext in extensions {
             let candidate = directory.appendingPathComponent("\(baseName).\(ext)")
             if FileManager.default.fileExists(atPath: candidate.path) {
                 return candidate

@@ -11,11 +11,15 @@ struct TrackMetadata {
 enum TaggingError: LocalizedError {
     case exportUnavailable
     case exportFailed
+    case noAudio
+    case tooLong
 
     var errorDescription: String? {
         switch self {
         case .exportUnavailable: return "macOS can't rewrite this audio file."
         case .exportFailed: return "macOS couldn't finish writing the audio file."
+        case .noAudio: return "The download contains no audio macOS can read."
+        case .tooLong: return "The track is too long for an AIFF file (over 4 GB)."
         }
     }
 }

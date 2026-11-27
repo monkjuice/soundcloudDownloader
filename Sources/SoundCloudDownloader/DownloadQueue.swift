@@ -19,6 +19,7 @@ struct TrackItem: Identifiable {
         let link: URL
         let folder: URL
         let playlistsInSubfolders: Bool
+        let outputFormat: OutputFormat
     }
 
     let id = UUID()
@@ -26,10 +27,12 @@ struct TrackItem: Identifiable {
     var subtitle: String
     var state: State
     var artworkURL: URL?
+    var purchaseURL: URL?
     var formatLabel: String?
     var track: SCTrack?
     var album: String?
     var directory: URL?
+    var outputFormat: OutputFormat = .aiff
     var resolveRequest: ResolveRequest?
 
     init(title: String, subtitle: String, state: State) {
@@ -38,13 +41,15 @@ struct TrackItem: Identifiable {
         self.state = state
     }
 
-    mutating func configure(with track: SCTrack, directory: URL, album: String?) {
+    mutating func configure(with track: SCTrack, directory: URL, album: String?, format: OutputFormat) {
         self.track = track
         self.title = track.displayTitle
         self.subtitle = track.displayArtist
         self.artworkURL = track.artworkURL(size: "large")
+        self.purchaseURL = track.purchasePageURL
         self.directory = directory
         self.album = album
+        self.outputFormat = format
     }
 
     var isActive: Bool {
@@ -113,14 +118,14 @@ final class DownloadQueue: ObservableObject {
     // MARK: - Actions (called from the UI, on the main thread)
 
     /// Adds every SoundCloud link found in `text`. Returns false if there were none.
-    func add(text: String, folder: URL, playlistsInSubfolders: Bool) -> Bool {
+    func add(text: String, folder: URL, playlistsInSubfolders: Bool, format: OutputFormat) -> Bool {
         let links = LinkParser.links(in: text)
         guard !links.isEmpty else { return false }
         var toResolve: [UUID] = []
         for link in links {
             var item = TrackItem(title: link.text, subtitle: "", state: .resolving)
             if let url = link.url {
-                item.resolveRequest = TrackItem.ResolveRequest(link: url, folder: folder, playlistsInSubfolders: playlistsInSubfolders)
+                item.resolveRequest = TrackItem.ResolveRequest(link: url, folder: folder, playlistsInSubfolders: playlistsInSubfolders, outputFormat: format)
                 toResolve.append(item.id)
             } else {
                 item.state = .failed("Only soundcloud.com track and playlist links are supported.")
@@ -190,7 +195,7 @@ final class DownloadQueue: ObservableObject {
             switch resolved {
             case .track(let track):
                 update(id) { item in
-                    item.configure(with: track, directory: request.folder, album: nil)
+                    item.configure(with: track, directory: request.folder, album: nil, format: request.outputFormat)
                     item.state = .queued
                 }
             case .playlist(let playlist):
@@ -203,7 +208,7 @@ final class DownloadQueue: ObservableObject {
                 let newItems = entries.map { entry -> TrackItem in
                     var item = TrackItem(title: "Track \(entry.id)", subtitle: title, state: .failed("Unavailable — the track was removed, made private or is blocked."))
                     if let track = entry.track {
-                        item.configure(with: track, directory: directory, album: title)
+                        item.configure(with: track, directory: directory, album: title, format: request.outputFormat)
                         item.state = .queued
                     }
                     return item
@@ -258,7 +263,7 @@ final class DownloadQueue: ObservableObject {
         let downloader = TrackDownloader(client: client)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let outcome = try await downloader.download(track: track, into: directory, album: item.album) { [weak self] progress in
+            let outcome = try await downloader.download(track: track, into: directory, album: item.album, format: item.outputFormat) { [weak self] progress in
                 DispatchQueue.main.async { self?.apply(progress, to: id) }
             }
             switch outcome {

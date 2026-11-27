@@ -43,21 +43,30 @@ enough.
 - Tracks already in the folder are skipped, so you can paste the same playlist again later to
   fetch only new tracks.
 - **Stop** halts everything; **Retry Failed** tries failed or stopped tracks again.
+- **Save as**:
+  - **AIFF (rekordbox, CDJs)**, the default: uncompressed 16-bit AIFF with tags and cover art.
+    It plays in rekordbox and on every CDJ generation, and takes about 10 MB per minute.
+  - **As streamed**: the stream untouched (`.m4a` or `.mp3`), only tagged.
+- The 🔗 link icon next to a track opens the uploader's buy / free-download page (Bandcamp,
+  Hypeddit, …) when they set one. That is where a better-quality file usually is.
 
 ## Quality
 
-The app downloads exactly what SoundCloud streams, without re-encoding, and picks the best
-stream each track offers:
+The app picks the best stream SoundCloud offers for each track and never re-encodes it lossily:
 
-| SoundCloud offers | You get |
-|---|---|
-| AAC 160 kbps (most tracks today) | `.m4a` |
-| MP3 128 kbps (older uploads) | `.mp3` |
-| AAC 96 kbps only | `.m4a` |
-| Opus 64 kbps only (rare) | `.opus` (not playable in Apple Music) |
+| SoundCloud offers | As streamed | AIFF |
+|---|---|---|
+| AAC 160 kbps (most tracks today) | `.m4a` | `.aiff` |
+| MP3 128 kbps (older uploads) | `.mp3` | `.aiff` |
+| AAC 96 kbps only | `.m4a` | `.aiff` |
+| Opus 64 kbps only (rare) | `.opus` | `.opus` (AIFF not possible) |
 
-Converting to another format can't add quality back, so the app doesn't. SoundCloud's higher
-"Go+" quality and artists' original uploads require a signed-in account and aren't used.
+**This is a ceiling set by SoundCloud, not by the app.** The free AAC 160 kbps stream is cut off
+at about 16 kHz. Any free download site serves the same stream; a site offering "320 kbps MP3"
+of a SoundCloud track is re-encoding this same audio into a bigger file. AIFF can't add back
+what SoundCloud didn't send either; it only makes the file playable everywhere.
+Better sources need something else: SoundCloud Go+ (AAC 256 kbps, needs a paid account), the
+artist's own download (needs a signed-in account), or the buy / free-download link.
 
 Tracks that can't be saved are marked with the reason: Go+ tracks that only offer a 30-second
 preview to non-subscribers, DRM-protected tracks, and tracks blocked in your country.
@@ -66,12 +75,14 @@ preview to non-subscribers, DRM-protected tracks, and tracks blocked in your cou
 
 The app talks to SoundCloud the same way soundcloud.com's own web player does: it reads the
 public web client id from the site's JavaScript, resolves links with `api-v2.soundcloud.com`,
-asks for the stream address, downloads the HLS segments (or single file) and joins them. AAC is
-remuxed into a regular `.m4a` with AVFoundation; MP3 gets an ID3 tag. Everything is assembled in
-a temporary folder, so half-finished files never appear in your download folder.
+asks for the stream address, downloads the HLS segments (or single file) and joins them. For
+AIFF, AVFoundation decodes the audio to 16-bit PCM and the app writes the AIFF file with an ID3
+chunk for the tags. As streamed, AAC is remuxed into a regular `.m4a` and MP3 gets an ID3 tag.
+Everything is assembled in a temporary folder, so half-finished files never appear in your
+download folder.
 
 Code: `Sources/SoundCloudDownloader/` — `SoundCloudClient.swift` (API), `StreamSelector.swift`
-(choosing the stream), `HLS.swift`, `Tagging.swift`, `TrackDownloader.swift` (one track),
+(choosing the stream), `HLS.swift`, `AIFFWriter.swift`, `Tagging.swift`, `TrackDownloader.swift` (one track),
 `DownloadQueue.swift` (the list and the parallel downloads), `ContentView.swift` (the window).
 
 ## Development

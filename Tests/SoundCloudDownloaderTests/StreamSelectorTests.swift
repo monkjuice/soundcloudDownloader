@@ -62,8 +62,8 @@ final class ModelDecodingTests: XCTestCase {
          "tracks": [
            {"id": 1378985008, "kind": "track", "title": "crackshot", "artwork_url": "https://i1.sndcdn.com/artworks-x-large.jpg",
             "user": {"id": 1, "username": "Levi Ryan", "avatar_url": null}, "publisher_metadata": {"artist": "Levi Ryan"},
-            "media": {"transcodings": []}},
-           {"id": 1378976746, "kind": "track", "monetization_model": "NOT_APPLICABLE", "policy": "ALLOW"}
+            "media": {"transcodings": []}, "purchase_url": "https://xxiii.bandcamp.com", "purchase_title": "support"},
+           {"id": 1378976746, "kind": "track", "monetization_model": "NOT_APPLICABLE", "policy": "ALLOW", "purchase_url": "javascript:alert(1)"}
          ]}
         """#
         let playlist = try SCJSON.decode(SCPlaylist.self, from: Data(json.utf8))
@@ -74,6 +74,8 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(playlist.tracks?[0].displayArtist, "Levi Ryan")
         XCTAssertEqual(playlist.tracks?[0].artworkURL(size: "t500x500")?.absoluteString, "https://i1.sndcdn.com/artworks-x-t500x500.jpg")
         XCTAssertEqual(playlist.tracks?[1].displayTitle, "Track 1378976746")
+        XCTAssertEqual(playlist.tracks?[0].purchasePageURL?.absoluteString, "https://xxiii.bandcamp.com")
+        XCTAssertNil(playlist.tracks?[1].purchasePageURL)
     }
 
     func testDecodesSystemPlaylistsWithStringIDs() throws {

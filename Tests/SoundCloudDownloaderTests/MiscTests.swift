@@ -23,11 +23,14 @@ final class FileNamingTests: XCTestCase {
     func testFindsExistingDownloadsAndPicksFreeNames() throws {
         let folder = try makeTemporaryFolder(self)
         let first = folder.appendingPathComponent("Artist - Song.m4a")
-        XCTAssertNil(FileNaming.existingAudioFile(baseName: "Artist - Song", in: folder))
+        let streamed = OutputFormat.original.existingFileExtensions
+        XCTAssertNil(FileNaming.existingAudioFile(baseName: "Artist - Song", extensions: streamed, in: folder))
         XCTAssertEqual(FileNaming.availableURL(for: first), first)
 
         try Data().write(to: first)
-        XCTAssertEqual(FileNaming.existingAudioFile(baseName: "Artist - Song", in: folder), first)
+        XCTAssertEqual(FileNaming.existingAudioFile(baseName: "Artist - Song", extensions: streamed, in: folder), first)
+        // Switching to AIFF fetches tracks again that were only saved as .m4a before.
+        XCTAssertNil(FileNaming.existingAudioFile(baseName: "Artist - Song", extensions: OutputFormat.aiff.existingFileExtensions, in: folder))
         XCTAssertEqual(FileNaming.availableURL(for: first).lastPathComponent, "Artist - Song (2).m4a")
 
         try Data().write(to: folder.appendingPathComponent("Artist - Song (2).m4a"))
@@ -76,13 +79,13 @@ final class NetTests: XCTestCase {
 final class DownloadQueueTests: XCTestCase {
     func testReportsWhenNoLinksWereFound() {
         let queue = DownloadQueue()
-        XCTAssertFalse(queue.add(text: "nothing to see here", folder: FileManager.default.temporaryDirectory, playlistsInSubfolders: true))
+        XCTAssertFalse(queue.add(text: "nothing to see here", folder: FileManager.default.temporaryDirectory, playlistsInSubfolders: true, format: .aiff))
         XCTAssertTrue(queue.items.isEmpty)
     }
 
     func testShowsUnsupportedSoundCloudLinksAsFailed() {
         let queue = DownloadQueue()
-        XCTAssertTrue(queue.add(text: "https://w.soundcloud.com/player/?url=x", folder: FileManager.default.temporaryDirectory, playlistsInSubfolders: true))
+        XCTAssertTrue(queue.add(text: "https://w.soundcloud.com/player/?url=x", folder: FileManager.default.temporaryDirectory, playlistsInSubfolders: true, format: .aiff))
         XCTAssertEqual(queue.items.count, 1)
         XCTAssertEqual(queue.failedCount, 1)
         XCTAssertFalse(queue.hasRetryable)
