@@ -19,7 +19,8 @@ It uses `HLS.swift`, `Net.swift`, `AIFFWriter.swift`, `Tagging.swift` and `FileN
    with the artist name, it uses the title alone. The name is sanitized: `/` and `:` are removed, no leading dot,
    at most 200 UTF-8 bytes. If `<baseName>.<ext>` exists for one of `format.existingFileExtensions` (`aiff`/`aif`/`opus`
    for AIFF, `m4a`/`mp3`/`opus`/`aac`/`ts` as streamed), the result is `.alreadyInFolder`. This is why pasting a
-   playlist again fetches only its new tracks, and why switching format downloads everything again.
+   playlist again fetches only its new tracks, and why switching format downloads again every track not saved as
+   `.opus` (Opus-only tracks always end up as `.opus`, so it counts in both formats).
 2. **Stream choice.** `StreamSelector.candidates` returns the streams best first
    ([Stream quality ranking](stream-quality-ranking.md)). If a candidate fails, the next one is tried. Cancellation
    is the exception: it is rethrown immediately.

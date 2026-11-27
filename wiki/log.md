@@ -24,3 +24,7 @@ Append-only history of this wiki, newest entry at the bottom. Every entry starts
 - updated: pages/soundcloud-api-quirks.md
 - updated: pages/build-run-test.md
 - updated: overview.md, index.md
+
+## [2026-11-27] update | AIFF mode counts existing .opus files as already downloaded
+- updated: pages/aiff-output-format.md (pitfall rewritten: `.opus` counts in both formats)
+- updated: pages/download-pipeline.md (extension list; switching format no longer re-downloads `.opus` tracks)
