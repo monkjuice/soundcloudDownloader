@@ -8,6 +8,50 @@ final class AIFFWriterTests: XCTestCase {
         XCTAssertEqual([UInt8](AIFFWriter.extended80(48000)), [0x40, 0x0E, 0xBB, 0x80, 0, 0, 0, 0, 0, 0])
     }
 
+    func testRoundsAndClampsSamplesTo16Bits() {
+        XCTAssertEqual(AIFFWriter.pcm16(0), 0)
+        XCTAssertEqual(AIFFWriter.pcm16(1), 32767)
+        XCTAssertEqual(AIFFWriter.pcm16(-1), -32767)
+        XCTAssertEqual(AIFFWriter.pcm16(0.5), 16384)
+        XCTAssertEqual(AIFFWriter.pcm16(1.5), 32767)
+        XCTAssertEqual(AIFFWriter.pcm16(-2), -32768)
+        XCTAssertEqual(AIFFWriter.pcm16(.nan), 0)
+    }
+
+    /// The fixture is a near-full-scale square wave in AAC; decoding overshoots full scale by
+    /// several dB, the way loud masters on SoundCloud do.
+    func testTurnsHotMastersDownInsteadOfClipping() async throws {
+        let folder = try makeTemporaryFolder(self)
+        let destination = folder.appendingPathComponent("hot.aiff")
+
+        let gain = try await AIFFWriter.convert(audio: try Fixtures.url("hot-aac", "mp4"), to: destination, metadata: TrackMetadata(title: "Hot", artist: "A", album: nil, artwork: nil))
+        XCTAssertLessThan(gain, -0.5)
+
+        let samples = try pcmSamples(ofAIFF: destination)
+        let loudest = samples.map { abs(Int($0)) }.max() ?? 0
+        XCTAssertLessThanOrEqual(loudest, 32734, "no sample may sit on the 16-bit rails")
+        XCTAssertGreaterThan(loudest, 32000, "the level should only drop as far as needed")
+    }
+
+    func testLeavesTracksWithoutOvershootsAtTheirLevel() async throws {
+        let folder = try makeTemporaryFolder(self)
+        let destination = folder.appendingPathComponent("quiet.aiff")
+        let gain = try await AIFFWriter.convert(audio: try Fixtures.url("sine-untagged", "mp3"), to: destination, metadata: TrackMetadata(title: "Quiet", artist: "A", album: nil, artwork: nil))
+        XCTAssertEqual(gain, 0)
+    }
+
+    /// Reads the 16-bit big-endian samples from the SSND chunk, which `AIFFWriter` always writes
+    /// straight after its fixed 54-byte header.
+    private func pcmSamples(ofAIFF url: URL) throws -> [Int16] {
+        let data = try Data(contentsOf: url)
+        XCTAssertEqual(String(decoding: data[38..<42], as: UTF8.self), "SSND")
+        let chunkSize = data[42..<46].reduce(0) { $0 << 8 | Int($1) }
+        let audio = data[54..<(46 + chunkSize)]
+        return stride(from: audio.startIndex, to: audio.endIndex - 1, by: 2).map { index in
+            Int16(bitPattern: UInt16(audio[index]) << 8 | UInt16(audio[index + 1]))
+        }
+    }
+
     func testConvertsHLSFragmentsToATaggedAIFF() async throws {
         let folder = try makeTemporaryFolder(self)
         let destination = folder.appendingPathComponent("song.aiff")

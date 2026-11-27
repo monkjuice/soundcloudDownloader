@@ -114,8 +114,9 @@ struct TrackDownloader {
         if outputFormat == .aiff {
             let aiffFile = workFolder.appendingPathComponent("\(baseName).aiff")
             do {
-                try await AIFFWriter.convert(audio: rawFile, to: aiffFile, metadata: metadata)
-                finished = (aiffFile, "→ AIFF")
+                let gain = try await AIFFWriter.convert(audio: rawFile, to: aiffFile, metadata: metadata)
+                // Tell DJs when the level was lowered to keep peaks from clipping.
+                finished = (aiffFile, gain < -0.05 ? "→ AIFF, \(String(format: "%.1f", gain)) dB to avoid clipping" : "→ AIFF")
             } catch {
                 if Net.isCancellation(error) { throw error }
                 // Keep the audio in its streamed format rather than losing the download.

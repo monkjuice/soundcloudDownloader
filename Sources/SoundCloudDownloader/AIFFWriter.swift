@@ -3,26 +3,34 @@ import Foundation
 
 /// Decodes a downloaded stream (AAC or MP3) to 16-bit PCM and writes it as an AIFF file with an
 /// ID3 chunk for the tags. AIFF is what DJ software and every Pioneer CDJ generation read, and it
-/// keeps tags and artwork (WAV tags are poorly supported). Decoding loses nothing further: the
-/// file holds exactly the audio SoundCloud streamed, just uncompressed.
+/// keeps tags and artwork (WAV tags are poorly supported).
+///
+/// Loud masters decode to peaks above full scale: lossy coding overshoots, and a track measured
+/// on 2026-11-27 peaked at +2.3 dBFS. A player keeps those peaks in floating point, but a 16-bit
+/// file can't hold them, so a plain conversion clips every one of them. The converter therefore
+/// decodes twice: once to find the peak, then to write, turned down just enough that nothing clips.
 enum AIFFWriter {
-    static func convert(audio source: URL, to destination: URL, metadata: TrackMetadata) async throws {
+    /// Returns the gain applied, in dB (0, or negative when the track was turned down).
+    @discardableResult
+    static func convert(audio source: URL, to destination: URL, metadata: TrackMetadata) async throws -> Double {
         let asset = AVURLAsset(url: source)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
             throw TaggingError.noAudio
         }
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM,
-            AVLinearPCMBitDepthKey: 16,
-            AVLinearPCMIsFloatKey: false,
-            AVLinearPCMIsBigEndianKey: false,
-            AVLinearPCMIsNonInterleaved: false,
-        ])
-        output.alwaysCopiesSampleData = false
-        guard reader.canAdd(output) else { throw TaggingError.exportUnavailable }
-        reader.add(output)
-        guard reader.startReading() else { throw reader.error ?? TaggingError.exportUnavailable }
+
+        var peak: Float = 0
+        var channels = 0
+        var sampleRate = 0.0
+        try decode(asset, track: track) { samples, description in
+            channels = Int(description.mChannelsPerFrame)
+            sampleRate = description.mSampleRate
+            for sample in samples where abs(sample) > peak {
+                peak = abs(sample)
+            }
+        }
+        guard channels > 0 else { throw TaggingError.noAudio }
+        // Keep the loudest sample just under 16-bit full scale.
+        let gain: Float = peak > 0.999 ? 0.999 / peak : 1
 
         // The header's sizes are only known at the end; reserve its space and fill it in last.
         guard FileManager.default.createFile(atPath: destination.path, contents: Data(count: headerSize)) else {
@@ -32,41 +40,24 @@ enum AIFFWriter {
         defer { try? handle.close() }
         _ = try handle.seekToEnd()
 
-        var channels = 0
-        var sampleRate = 0.0
         var dataBytes = 0
         var pending = Data()
-        while let sampleBuffer = output.copyNextSampleBuffer() {
-            if Task.isCancelled {
-                reader.cancelReading()
-                throw CancellationError()
+        try decode(asset, track: track) { samples, _ in
+            var chunk = Data(count: samples.count * 2)
+            chunk.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) -> Void in
+                let output = bytes.bindMemory(to: UInt16.self)
+                for (index, sample) in samples.enumerated() {
+                    output[index] = UInt16(bitPattern: pcm16(sample * gain)).bigEndian
+                }
             }
-            if channels == 0,
-               let format = CMSampleBufferGetFormatDescription(sampleBuffer),
-               let description = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee {
-                channels = Int(description.mChannelsPerFrame)
-                sampleRate = description.mSampleRate
-            }
-            guard let block = CMSampleBufferGetDataBuffer(sampleBuffer) else { continue }
-            let length = CMBlockBufferGetDataLength(block)
-            guard length > 0 else { continue }
-            var samples = Data(count: length)
-            let status = samples.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) -> OSStatus in
-                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: bytes.baseAddress!)
-            }
-            guard status == kCMBlockBufferNoErr else { throw TaggingError.exportFailed }
-            swapToBigEndian(&samples)
-            pending.append(samples)
-            dataBytes += length
+            pending.append(chunk)
+            dataBytes += chunk.count
             if pending.count >= 1 << 20 {
                 try handle.write(contentsOf: pending)
                 pending.removeAll(keepingCapacity: true)
             }
         }
-        if reader.status != .completed {
-            throw reader.error ?? TaggingError.exportFailed
-        }
-        guard channels > 0, dataBytes > 0 else { throw TaggingError.noAudio }
+        guard dataBytes > 0 else { throw TaggingError.noAudio }
         try handle.write(contentsOf: pending)
 
         // Chunks must have an even length; the pad byte isn't counted in the chunk's own size.
@@ -84,6 +75,62 @@ enum AIFFWriter {
         guard formSize <= Int(UInt32.max) else { throw TaggingError.tooLong }
         try handle.seek(toOffset: 0)
         try handle.write(contentsOf: header(formSize: formSize, channels: channels, frames: dataBytes / (channels * 2), sampleRate: sampleRate, dataBytes: dataBytes))
+        return 20 * log10(Double(gain))
+    }
+
+    /// Calls `body` with every decoded buffer as interleaved 32-bit float samples.
+    private static func decode(
+        _ asset: AVAsset,
+        track: AVAssetTrack,
+        _ body: (UnsafeBufferPointer<Float>, AudioStreamBasicDescription) throws -> Void
+    ) throws {
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false,
+        ])
+        output.alwaysCopiesSampleData = false
+        guard reader.canAdd(output) else { throw TaggingError.exportUnavailable }
+        reader.add(output)
+        guard reader.startReading() else { throw reader.error ?? TaggingError.exportUnavailable }
+
+        var scratch = Data()
+        while let sampleBuffer = output.copyNextSampleBuffer() {
+            if Task.isCancelled {
+                reader.cancelReading()
+                throw CancellationError()
+            }
+            guard
+                let format = CMSampleBufferGetFormatDescription(sampleBuffer),
+                let description = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee,
+                let block = CMSampleBufferGetDataBuffer(sampleBuffer)
+            else { continue }
+            let length = CMBlockBufferGetDataLength(block)
+            guard length >= MemoryLayout<Float>.size else { continue }
+            if scratch.count < length {
+                scratch = Data(count: length)
+            }
+            try scratch.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) -> Void in
+                guard CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: bytes.baseAddress!) == kCMBlockBufferNoErr else {
+                    throw TaggingError.exportFailed
+                }
+                let floats = bytes.bindMemory(to: Float.self)
+                try body(UnsafeBufferPointer(rebasing: floats[0..<(length / MemoryLayout<Float>.size)]), description)
+            }
+        }
+        if reader.status != .completed {
+            throw reader.error ?? TaggingError.exportFailed
+        }
+    }
+
+    /// Rounds a float sample to 16 bits; anything still out of range is clamped rather than wrapped.
+    static func pcm16(_ sample: Float) -> Int16 {
+        guard sample.isFinite else { return 0 }
+        let scaled = (sample * 32767).rounded()
+        return Int16(Swift.max(-32768, Swift.min(32767, scaled)))
     }
 
     /// FORM header + COMM chunk + SSND chunk header.
@@ -120,15 +167,6 @@ enum AIFFWriter {
             bytes.append(UInt8((mantissa >> UInt64(shift)) & 0xFF))
         }
         return Data(bytes)
-    }
-
-    private static func swapToBigEndian(_ samples: inout Data) {
-        samples.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) -> Void in
-            let words = bytes.bindMemory(to: UInt16.self)
-            for index in words.indices {
-                words[index] = words[index].byteSwapped
-            }
-        }
     }
 
     private static func bigEndian32(_ value: Int) -> Data {

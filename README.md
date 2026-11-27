@@ -45,7 +45,10 @@ enough.
 - **Stop** halts everything; **Retry Failed** tries failed or stopped tracks again.
 - **Save as**:
   - **AIFF (rekordbox, CDJs)**, the default: uncompressed 16-bit AIFF with tags and cover art.
-    It plays in rekordbox and on every CDJ generation, and takes about 10 MB per minute.
+    It plays in rekordbox and on every CDJ generation, and takes about 10 MB per minute. Loud
+    masters often decode to peaks above full scale, which a 16-bit file can't hold; instead of
+    clipping them, the app turns such a track down just enough (the list shows by how much, e.g.
+    "-2.3 dB to avoid clipping"). rekordbox's auto gain evens that out.
   - **As streamed**: the stream untouched (`.m4a` or `.mp3`), only tagged.
 - The 🔗 link icon next to a track opens the uploader's buy / free-download page (Bandcamp,
   Hypeddit, …) when they set one. That is where a better-quality file usually is.
