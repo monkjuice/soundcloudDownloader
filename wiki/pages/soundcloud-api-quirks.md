@@ -4,7 +4,7 @@ type: gotcha
 summary: api-v2 behaviour the code depends on. Resolve needs strictly normalized URLs, playlists embed only 5 full tracks, private transcoding URLs are already signed, tracks offer only a few presets (abr_sq answers 404), and purchase_url is untrusted.
 tags: [soundcloud, api]
 sources: []
-updated: 2026-11-27
+updated: 2026-12-12
 ---
 
 # SoundCloud API quirks
@@ -26,12 +26,14 @@ something breaks, check again with the live tests ([Build, run and test](build-r
 - **Presets on offer.** Current tracks mostly offer only `aac_160k`, `aac_96k` and `abr_sq`. `aac_160k` is HLS fMP4:
   an `EXT-X-MAP` `init.mp4` plus `data*.m4s` segments, AAC-LC 44.1 kHz stereo, lowpassed at about 16 kHz (the
   free-stream ceiling, see [Stream quality ranking](stream-quality-ranking.md)). Older tracks offer `mp3_0_0` as
-  both HLS and progressive.
+  both HLS and progressive. Only when signed in with a subscriber account do some tracks also list `aac_256k`
+  (`quality: "hq"`) and `abr_hq` (seen December 2026; [Optional SoundCloud sign-in](optional-soundcloud-sign-in.md)).
 - **`abr_sq` is broken.** Its stream URL request answered 404 (checked on
   `https://soundcloud.com/tetevide-tv/premiere-drumheller-xerox`), which confirms skipping `abr_*`.
 - **`purchase_url` is uploader-controlled.** It is the track's Buy / Free download link (Bandcamp, Hypeddit, …),
   any string the uploader typed. `SCTrack.purchasePageURL` accepts only `http`/`https` before the UI opens it.
-- **`track_authorization` isn't needed.** The web player sends it, but the stream URL request works without it.
+- **`track_authorization` isn't needed.** The web player sends it, but the stream URL request works without it,
+  also for the signed-in HQ stream.
 - **`system-playlist` ids are strings.** `SCPlaylist` decodes `id` with `try?`, so for these playlists it is `nil`.
 - **Fields are omitted freely.** All model fields are optional and decoded with `.convertFromSnakeCase`.
 - **Short links.** `on.soundcloud.com` share links are expanded by following their redirect before they are

@@ -15,9 +15,9 @@ updated: 2026-12-12
 `on.soundcloud.com` links, picks a folder (default `~/Music/SoundCloud`) and clicks **Download**. Each track is
 saved as `Artist - Title.aiff` (default, for rekordbox and CDJs: the user DJs) or "as streamed" (`.m4a`/`.mp3`),
 and tagged with title, artist, album (the playlist title) and cover art. The audio is the best stream SoundCloud
-serves anonymously, never re-encoded lossily ([AIFF output format](pages/aiff-output-format.md)). That is AAC
-160 kbps at best, a SoundCloud limit; rows link to the uploader's buy page for better files. Current version: 1.2
-(`Resources/Info.plist`).
+serves, never re-encoded lossily ([AIFF output format](pages/aiff-output-format.md)). Signed out, that is AAC
+160 kbps at best, a SoundCloud limit. With the optional sign-in it is HQ AAC 256 kbps where the account and the
+track have it. Rows link to the uploader's buy page for better files. Current version: 1.2 (`Resources/Info.plist`).
 
 Since 2026-12-12 there is also a **Windows version** in `windows/`: a C# / .NET 8 WinForms port of the Swift
 sources with the same features, shipped as one self-contained `SoundCloud Downloader.exe`
@@ -27,8 +27,10 @@ ported: Windows' decoders clip overshooting peaks before the limiter sees them
 ([Windows decoders clamp at full scale](pages/windows-decoders-clamp-at-full-scale.md)).
 
 Hard requirements from the user: no Python, no third-party dependencies, a double-clickable app, and no official
-API or login ("just stream and download"). So there is no sign-in feature, and Go+ HQ or original uploads are out
-of reach. The target machine is a MacBook Air on macOS 12.1, which limits the toolchain to Swift 5.5/5.6.
+API ("just stream and download"). At first that ruled out any login too. Since 2026-12-12 both apps have an
+**optional** sign-in instead: the user pastes soundcloud.com's own tokens, and the app gets the HQ streams
+([Optional SoundCloud sign-in](pages/optional-soundcloud-sign-in.md)). Original uploads are still not downloaded.
+The target machine is a MacBook Air on macOS 12.1, which limits the toolchain to Swift 5.5/5.6.
 
 ## Architecture
 
@@ -39,11 +41,11 @@ into the folder.
 
 | Area | Code (`Sources/SoundCloudDownloader/`) | Page |
 |---|---|---|
-| API access | `SoundCloudClient.swift`, `Models.swift`, `LinkParser.swift` | [SoundCloud client](pages/soundcloud-client.md) |
+| API access, sign-in | `SoundCloudClient.swift`, `SoundCloudAccount.swift`, `Models.swift`, `LinkParser.swift` | [SoundCloud client](pages/soundcloud-client.md) |
 | One track | `TrackDownloader.swift`, `HLS.swift`, `Net.swift`, `AIFFWriter.swift`, `Tagging.swift`, `FileNaming.swift` | [Download pipeline](pages/download-pipeline.md) |
 | Peaks above full scale | `PeakLimiter.swift` | [Peak limiter](pages/peak-limiter.md) |
 | Stream choice | `StreamSelector.swift` | [Stream quality ranking](pages/stream-quality-ranking.md) |
-| Window and queue | `SoundCloudDownloaderApp.swift`, `ContentView.swift`, `DownloadQueue.swift` | [Download queue and UI](pages/download-queue-and-ui.md) |
+| Window and queue | `SoundCloudDownloaderApp.swift`, `ContentView.swift`, `SignInView.swift`, `DownloadQueue.swift` | [Download queue and UI](pages/download-queue-and-ui.md) |
 
 The Windows app has the same flow, with C# files of the same names in `windows/SoundCloudDownloader/`; the mapping
 is in [Windows app](pages/windows-app.md). API behaviour the code relies on:
@@ -68,5 +70,5 @@ push. Details: [Build, run and test](pages/build-run-test.md).
 ## Where to start reading
 
 1. `DownloadQueue.swift`: the whole flow from pasted text to finished rows.
-2. `SoundCloudClient.swift`: how the app talks to SoundCloud without an account.
+2. `SoundCloudClient.swift`: how the app talks to SoundCloud, anonymously or with the optional sign-in.
 3. `TrackDownloader.swift`: how one track is downloaded, tagged and saved.

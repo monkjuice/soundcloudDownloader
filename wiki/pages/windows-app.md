@@ -2,7 +2,7 @@
 title: Windows app
 type: component
 summary: "The Windows version in windows/: a C# / .NET 8 WinForms port of the Swift sources, file by file, published as one self-contained x64 .exe. Media Foundation (called through raw COM vtables) replaces AVFoundation, and its own Mp4Tags writes the .m4a tags. Behaviour changes must be mirrored between Sources/ and windows/."
-tags: [windows, csharp, dotnet, winforms, media-foundation, port]
+tags: [windows, csharp, dotnet, winforms, media-foundation, port, sign-in]
 sources: []
 updated: 2026-12-12
 ---
@@ -35,6 +35,8 @@ name (in C# casing) and role: `SoundCloudClient`, `Models`, `LinkParser`, `TextM
 | AVFoundation decode and passthrough export | `MediaFoundation.cs`, plus `Mp4Tags.cs` for the iTunes tags |
 | `SoundCloudDownloaderApp.swift`, `ContentView.swift` | `Program.cs`, `MainForm.cs`, `TrackListView.cs` (custom-painted rows: artwork, detail line, progress, buy-link and status glyphs from the Segoe MDL2 Assets font), `HintTextBox.cs` |
 | `@AppStorage`, `UserDefaults` (client_id cache) | `Settings.cs`: `%LOCALAPPDATA%\SoundCloud Downloader\settings.json` and `client-id.txt` |
+| `SoundCloudAccount.swift` (actor; `KeychainAccountStore`) | `Account.cs`: `SoundCloudAccount` (a class with locks and a `SemaphoreSlim`; `SoundCloudAccount.Shared`) and `AccountStore` (DPAPI file `account.dat`) |
+| `SignInView.swift` (sheet) | `SignInForm.cs` (modal dialog) |
 | `NSWorkspace` | `Shell.cs`: opens buy pages (`http`/`https` only), Show in Explorer via `SHOpenFolderAndSelectItems` |
 
 **Two codebases now have to stay in sync**: a behaviour change in `Sources/` must be mirrored in `windows/`, and the
@@ -67,6 +69,10 @@ other way round.
 - `DownloadQueue` is used from the UI thread only. Its awaits resume on the WinForms synchronization context, and
   downloads run on the thread pool and report through `Progress<T>`. This is the counterpart of the Mac's main-thread
   rule ([Download queue and UI](download-queue-and-ui.md)). Download is Ctrl+Enter.
+- Sign-in ([Optional SoundCloud sign-in](optional-soundcloud-sign-in.md)): `MainForm` passes
+  `SoundCloudAccount.Shared` to `new DownloadQueue(SoundCloudAccount?)`. Its Account row shows `MainForm.AccountText`,
+  the counterpart of `AccountStatus.summary`, and Sign Out asks for confirmation in a `MessageBox`.
+  `SoundCloudAccount.Changed` fires on the thread pool during renewals, so `MainForm` marshals it with `BeginInvoke`.
 
 ## App icon
 

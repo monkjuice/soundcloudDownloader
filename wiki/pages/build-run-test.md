@@ -1,7 +1,7 @@
 ---
 title: Build, run and test
 type: guide
-summary: How to build the Mac app with build.sh and the Windows .exe with build.ps1, run the unit and live tests of both (including AIFF conversion and the peak limiter), what the two CI jobs produce, and how to diagnose a failed CI run from its annotations without a GitHub login. Also covers the LF and exec-bit requirements for build.sh.
+summary: How to build the Mac app with build.sh and the Windows .exe with build.ps1, and run the unit and live tests of both (AIFF conversion, the peak limiter, the sign-in). Covers what the two CI jobs produce, how to diagnose a failed CI run from its annotations without a GitHub login, the keychain prompt after a rebuild, and scripting the Windows app's modal dialogs. Also the LF and exec-bit requirements for build.sh.
 tags: [build, test, ci, windows]
 sources: []
 updated: 2026-12-12
@@ -16,6 +16,8 @@ updated: 2026-12-12
 - `bash build.sh` builds `build/SoundCloud Downloader.app` for this Mac's architecture. `./build.sh --universal`
   builds for arm64 and x86_64.
 - Double-click the app or drag it to Applications. An app built locally opens without a Gatekeeper prompt.
+- The app is ad-hoc signed, so the ACL of its keychain item (the saved SoundCloud sign-in) is tied to that build.
+  After every rebuild, macOS asks once for access to it. Answer "Always Allow".
 - What the script does and why: [Build with build.sh](build-with-build-script.md).
 
 ## Test
@@ -38,6 +40,10 @@ updated: 2026-12-12
     cost under 1 dB of RMS, where a whole-track turn-down would cost over 2 dB. Chunked processing must equal
     processing everything at once. `testLimitsPeaksAtTheVeryStartAndEnd` puts peaks on frame 0, frame 15 and the
     last sample, the edges where the moving average could miss them ([Peak limiter](peak-limiter.md)).
+  - `SoundCloudAccountTests` fakes the network and the clock. It covers token parsing, renewal and rotation, the
+    fallback to free streams, sign-out during a renewal, and sending the token to api-v2 only
+    ([SoundCloud client](soundcloud-client.md#sign-in-soundcloudaccount)). `testKeepsTheSignInInTheKeychain` skips
+    when no keychain is available (`errSecInteractionNotAllowed`, `errSecNotAvailable`, `errSecNoSuchKeychain`).
 - `SC_LIVE_TESTS=1 swift test --filter LiveSoundCloudTests` runs end-to-end tests against soundcloud.com:
   - a public AAC track (Flickermood), saved once as streamed (`.m4a`) and once as AIFF. Its AIFF needs
     limiting: under 1.1 its `LIVE:` line reported `-1.4 dB`;
@@ -60,8 +66,8 @@ with a hint if `dotnet` is missing.
   move the running `.exe` to another folder on the same drive (Windows allows that), then build.
 - **Icon**: `powershell -ExecutionPolicy Bypass -File windows\make-icon.ps1` redraws
   `windows\SoundCloudDownloader\AppIcon.ico`. Only needed after changing the drawing; see [Windows app](windows-app.md#app-icon).
-- **Unit tests**: `dotnet test windows\SoundCloudDownloader.sln --filter "TestCategory!=Live"` (61 tests on
-  2026-12-12). They mirror the Swift test classes and use the same fixtures, linked from
+- **Unit tests**: `dotnet test windows\SoundCloudDownloader.sln --filter "TestCategory!=Live"` (75 pass on
+  2026-12-12, including `AccountTests` for the sign-in; the 4 live tests are skipped). They mirror the Swift test classes and use the same fixtures, linked from
   `Tests/SoundCloudDownloaderTests/Fixtures/`. `LimiterCapsWhatMediaFoundationDecodes` is the counterpart of
   `testLimiterCapsWhatAVFoundationDecodes`. `LimitsOrReportsOvershootingPeaks` accepts limited or reported-as-clipped
   peaks ([Windows decoders clamp at full scale](windows-decoders-clamp-at-full-scale.md)).
@@ -71,6 +77,10 @@ with a hint if `dotnet` is missing.
   The `.m4a` title is read back through the Windows shell's properties, the way Explorer reads it.
 - Checked on 2026-12-12: all unit and live tests passed, and the built `.exe` saved 10 tracks as AIFF through the
   UI (Flickermood, a private track and an 8-track playlist).
+- **Driving the UI from a script** (screenshots): UI Automation's Invoke on a button that opens a WinForms modal
+  dialog (Sign In…) blocks until the dialog closes, and further UIA calls into that process time out. Use Win32
+  instead: `EnumWindows`/`EnumChildWindows`, `PostMessage` with `BM_CLICK`, and `WM_SETTEXT`. In PowerShell, pass
+  `[NullString]::Value` for a null string argument, because `$null` becomes `""`.
 
 ## CI (`.github/workflows/build.yml`)
 

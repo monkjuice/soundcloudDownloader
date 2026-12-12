@@ -74,3 +74,14 @@ Append-only history of this wiki, newest entry at the bottom. Every entry starts
 
 ## [2026-12-12] update | HQ AAC 256k with the user's SoundCloud Go token
 - updated: pages/stream-quality-ranking.md (Go account gets aac_256k/hq on 2 of 4 tracks, unencrypted, ~17 kHz vs ~16 kHz; web token is a 24 h JWT; no app change yet)
+
+## [2026-12-12] update | Optional SoundCloud sign-in in both apps
+- created: pages/optional-soundcloud-sign-in.md (web-player tokens, rotating refresh via secure.soundcloud.com/oauth/token marked unverified, private-window session vs access-only fallback, alternatives rejected, consequences)
+- updated: pages/soundcloud-client.md (no longer anonymous-only; token only to https api-v2; 401 → renew or go on anonymously; new SoundCloudAccount section: 5-min renewal, shared renewal, sign-out guard, expired vs SignInError, storage; summary)
+- updated: pages/stream-quality-ranking.md (HQ now reachable through the sign-in; HQ selector test; no end-to-end HQ download yet; summary)
+- updated: pages/download-queue-and-ui.md (account bar, sign-in sheet, sign-out alert, footer; accountStatus via onChange, main queue and WeakQueueReference; summary)
+- updated: pages/windows-app.md (Account.cs and SignInForm.cs mapping; Shared account, AccountText, BeginInvoke)
+- updated: overview.md (no-login requirement relaxed into an optional sign-in; file table)
+- updated: pages/build-run-test.md (keychain prompt after an ad-hoc rebuild; account tests and keychain-test skip; Win32 instead of UIA for modal dialogs; summary)
+- updated: pages/soundcloud-api-quirks.md (signed-in aac_256k/abr_hq presets; track_authorization not needed for HQ either)
+- updated: index.md (new page; four summaries)

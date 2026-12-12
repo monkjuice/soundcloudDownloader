@@ -1,17 +1,17 @@
 ---
 title: Download queue and UI
 type: component
-summary: The single-window SwiftUI front end and DownloadQueue. Links are looked up one at a time, three tracks download at once in the format chosen when they were added, rows link to the uploader's buy page, and all state changes happen on the main thread.
-tags: [ui, swiftui, queue, concurrency, aiff, windows]
+summary: The single-window SwiftUI front end and DownloadQueue. Links are looked up one at a time, three tracks download at once in the format chosen when they were added, rows link to the uploader's buy page, an Account bar signs in to SoundCloud (optional), and all state changes happen on the main thread.
+tags: [ui, swiftui, queue, concurrency, aiff, windows, sign-in]
 sources: []
 updated: 2026-12-12
 ---
 
 # Download queue and UI
 
-- `SoundCloudDownloaderApp.swift`: the app holds one `@StateObject DownloadQueue`. It has a single window: the
-  New command is removed, and the app quits when the window closes.
-- `ContentView.swift`: the window and `TrackRow`.
+- `SoundCloudDownloaderApp.swift`: the app holds one `@StateObject DownloadQueue(accountStore: KeychainAccountStore())`.
+  It has a single window: the New command is removed, and the app quits when the window closes.
+- `ContentView.swift`: the window and `TrackRow`. `SignInView.swift`: the sign-in sheet.
 - `DownloadQueue.swift`: `TrackItem` (one row and its `State`) and `DownloadQueue`.
 
 ## UI
@@ -27,7 +27,10 @@ updated: 2026-12-12
 - A track row shows a link icon when the uploader set a buy / free-download page (`SCTrack.purchasePageURL`, from
   `purchase_url`). That page is the realistic way to a better file than the stream. Only `http`/`https` URLs are
   accepted, because the value is uploader-controlled.
-- With an empty list, the footer explains that free streams top out at AAC 160 kbps and points to the link icon.
+- The account bar (`accountBar`) shows `AccountStatus.summary`, with Sign In… (opens the `SignInView` sheet) or Sign
+  Out (asks for confirmation in an `.alert`). Behind it: [Optional SoundCloud sign-in](optional-soundcloud-sign-in.md).
+- With an empty list, the footer points to the link icon. Its first sentence says free streams top out at AAC 160
+  kbps or, when signed in, that tracks with an HQ stream download in AAC 256 kbps.
 
 ## Queue
 
@@ -52,7 +55,12 @@ updated: 2026-12-12
 - only its async methods (`resolve`, `runWorker`, `download`) are `@MainActor`, and its tasks start as
   `Task { @MainActor in … }`;
 - the UI calls the sync actions (`add`, `stop`, `retryFailed`, `clearFinished`) on the main thread;
-- progress from background downloads reaches the main thread through `DispatchQueue.main.async`.
+- progress from background downloads reaches the main thread through `DispatchQueue.main.async`;
+- so does the sign-in status. The `SoundCloudAccount` actor calls `onChange` on its own executor, and
+  `DispatchQueue.main.async` sets the `@Published accountStatus`. `init(accountStore:)` creates the actor before
+  `self` exists, so the closure reaches the queue through a `WeakQueueReference`, which is set at the end of `init`
+  and doesn't keep the queue alive. The first value is the actor's `initialStatus`. A nil store means always signed
+  out.
 
 The reason: making the whole class `@MainActor` caused Swift 5.5 isolation errors with `@StateObject` and with
 `Identifiable`. Any new code that touches the queue's state must also run on the main thread. See

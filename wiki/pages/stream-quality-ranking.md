@@ -1,8 +1,8 @@
 ---
 title: Stream quality ranking
 type: decision
-summary: StreamSelector ranks SoundCloud streams by kbps × codec weight and prefers progressive over HLS on ties. It skips abr, preview and DRM streams and never re-encodes lossily. The free AAC 160k stream (lowpassed at ~16 kHz) is the ceiling; Original and Go+ quality need a login.
-tags: [quality, streams, audio]
+summary: StreamSelector ranks SoundCloud streams by kbps × codec weight and prefers progressive over HLS on ties. It skips abr, preview and DRM streams and never re-encodes lossily. Signed out, the free AAC 160k stream (lowpassed at ~16 kHz) is the ceiling. With the optional sign-in, HQ AAC 256k ranks first where the account and the track have it. Original files aren't downloaded.
+tags: [quality, streams, audio, sign-in]
 sources: []
 updated: 2026-12-12
 ---
@@ -45,21 +45,21 @@ The soundcloud.com web player plays the same stream for free listeners: its `get
 ([AIFF output format](aiff-output-format.md)). A subscriber hears HQ AAC 256k instead where it exists; the user's Go
 account gets it (below).
 
-Better sources, none of them automated:
+Better sources:
 
-- **HQ AAC 256k**: needs a paid subscriber login. SoundCloud documents it as Go+ only, but on 2026-12-12 the user's
+- **HQ AAC 256k**: needs a paid subscriber login, which the app supports since 2026-12-12
+  ([Optional SoundCloud sign-in](optional-soundcloud-sign-in.md)). SoundCloud documents it as Go+ only, but on 2026-12-12 the user's
   plain **Go** account (Go+ isn't sold in their region) got it. With that account's web token, `/tracks?ids=` listed
   extra `aac_256k` / `abr_hq` HLS transcodings with `quality: "hq"` for 2 of 4 liked tracks. Both were `policy:
   MONETIZE`; an MP3-only upload and an unmonetized cover had none. The stream address resolved with the token and
   without `track_authorization`. The stream is unencrypted fMP4 HLS at about 258 kbps (aac_160k: about 162). On both
-  tracks it holds content up to about 17 kHz instead of 16 kHz and is identical below. `StreamSelector` already ranks
-  it first, but the app sends no token.
-- **The web token**: the `oauth_token` cookie is now a JWT (861 characters) valid for 24 hours, sent as
-  `Authorization: OAuth <token>` to `api-v2.soundcloud.com` (`/me` answered 200). There is also a shorter refresh
-  token cookie. A token pasted into the app would therefore expire after a day.
-- **Original-file downloads** (`/tracks/{id}/download`): return 401 without a login. The user declined signing in.
+  tracks it holds content up to about 17 kHz instead of 16 kHz and is identical below. `StreamSelector` needed no
+  change: it already ranked `hq` first and skips `abr_hq`. A test with both presets exists on both platforms. No
+  end-to-end HQ download through the app had been done as of 2026-12-12.
+- **Original-file downloads** (`/tracks/{id}/download`): return 401 without a login. The app doesn't use this
+  endpoint, even when signed in.
 - **The uploader's buy / free-download link** (`purchase_url`, e.g. Bandcamp): an external page, so the app only
   links to it from the track row ([Download queue and UI](download-queue-and-ui.md)).
 
-The first two conflict with the no-login requirement ([SoundCloud client](soundcloud-client.md)). For which presets
-tracks actually offer, see [SoundCloud API quirks](soundcloud-api-quirks.md).
+The web tokens and how the app renews them: [Optional SoundCloud sign-in](optional-soundcloud-sign-in.md). For
+which presets tracks actually offer, see [SoundCloud API quirks](soundcloud-api-quirks.md).
