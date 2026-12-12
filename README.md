@@ -6,6 +6,9 @@ third-party packages, and no SoundCloud account.
 
 Paste a playlist link or a list of track links, pick a folder, and click **Download**.
 
+There is also a [Windows version](#windows-version) (Windows 10 and 11, 64-bit) that does the
+same.
+
 ## Get the app
 
 ### Build it on your Mac (recommended)
@@ -30,6 +33,36 @@ repository's **Actions** tab, choose the latest successful run, and download
 **SoundCloud-Downloader** from the bottom of the page. Unzip it. The app isn't notarized by Apple,
 so the first time you open it, **right-click it → Open → Open**. After that a double-click is
 enough.
+
+## Windows version
+
+The Windows app lives in `windows/` (C#, .NET 8, WinForms). It has the same window, options
+and tags as the Mac app, and no third-party packages either. It's a single
+`SoundCloud Downloader.exe` that runs without installing anything, .NET included.
+
+- **Download a ready-made build**: open the repository's **Actions** tab, choose the latest
+  successful run, and download **SoundCloud-Downloader-Windows**. Unzip it and double-click
+  `SoundCloud Downloader.exe`. The exe isn't signed, so the first time Windows may show
+  "Windows protected your PC": click **More info → Run anyway**.
+- **Or build it yourself**: install the [.NET 8 SDK](https://dotnet.microsoft.com/download), then
+  run this in PowerShell in the repository folder:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File windows\build.ps1
+  ```
+  The app is `build\windows\SoundCloud Downloader.exe`.
+
+Differences from the Mac app:
+
+- **AIFF and loud masters**: Windows' built-in AAC and MP3 decoders already clip peaks above
+  full scale while decoding, before the app sees them, so the peak limiter can't rescue them. The
+  list says when this happened, e.g. "→ AIFF, 12,971 samples clipped by Windows' decoder". That
+  is usually a tiny fraction of the track (12,971 of about 19 million samples there). If it
+  matters for a track, the Mac app's AIFF of it limits those peaks instead of clipping them.
+- Settings and the cached SoundCloud client id are in `%LOCALAPPDATA%\SoundCloud Downloader`.
+  The default folder is `Music\SoundCloud`.
+- Windows "N" editions need Microsoft's Media Feature Pack, which provides the AAC and MP3
+  decoders.
+- **Ctrl+Enter** starts the download.
 
 ## Using it
 
@@ -89,6 +122,11 @@ Code: `Sources/SoundCloudDownloader/` — `SoundCloudClient.swift` (API), `Strea
 (choosing the stream), `HLS.swift`, `AIFFWriter.swift` + `PeakLimiter.swift`, `Tagging.swift`, `TrackDownloader.swift` (one track),
 `DownloadQueue.swift` (the list and the parallel downloads), `ContentView.swift` (the window).
 
+The Windows app in `windows/SoundCloudDownloader/` mirrors these files one to one
+(`SoundCloudClient.cs`, `StreamSelector.cs`, …, `MainForm.cs` for the window), with Media
+Foundation (`MediaFoundation.cs`) in place of AVFoundation. A change to one app should be made to
+the other too.
+
 ## Development
 
 ```sh
@@ -102,5 +140,15 @@ Keep the code compatible with Swift 5.5 / 5.6 (Xcode and command line tools 13.x
 run on macOS 12.1) and the macOS 12 SDK: no `if let x {` shorthand, no `Regex`, no type inference
 from multi-statement closures, no APIs newer than macOS 12. CI builds with a newer Xcode against
 a macOS 12 deployment target, which catches newer APIs but not newer Swift syntax.
+
+Windows (needs the .NET 8 SDK; in PowerShell):
+
+```powershell
+dotnet test windows\SoundCloudDownloader.sln --filter "TestCategory!=Live"   # unit tests
+$env:SC_LIVE_TESTS = '1'; dotnet test windows\SoundCloudDownloader.sln --filter "TestCategory=Live"
+powershell -ExecutionPolicy Bypass -File windows\build.ps1                     # the .exe
+```
+
+Open `windows\SoundCloudDownloader.sln` in Visual Studio to work on it there.
 
 Only download what you have the right to download.

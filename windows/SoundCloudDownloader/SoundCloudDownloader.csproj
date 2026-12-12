@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Windows version of SoundCloud Downloader. No NuGet packages: only .NET and Windows itself
+       (Media Foundation decodes the audio). build.ps1 publishes it as one self-contained .exe. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>SoundCloud Downloader</AssemblyName>
+    <RootNamespace>SoundCloudDownloader</RootNamespace>
+    <Product>SoundCloud Downloader</Product>
+    <Version>1.2.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SoundCloudDownloader.Tests" />
+  </ItemGroup>
+
+</Project>

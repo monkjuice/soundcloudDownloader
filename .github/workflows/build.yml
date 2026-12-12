@@ -64,3 +64,60 @@ jobs:
         with:
           name: SoundCloud-Downloader
           path: build/SoundCloud-Downloader.zip
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Toolchain
+        run: dotnet --info
+
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          dotnet test windows/SoundCloudDownloader.sln --filter "TestCategory!=Live" 2>&1 | tee test.log
+
+      - name: Build the app (64-bit Windows 10/11, self-contained)
+        run: |
+          set -o pipefail
+          pwsh -NoProfile -File windows/build.ps1 2>&1 | tee build.log
+
+      - name: Live test against soundcloud.com
+        # Depends on SoundCloud being reachable from GitHub's machines; informative, not blocking.
+        continue-on-error: true
+        env:
+          SC_LIVE_TESTS: "1"
+        run: |
+          set -o pipefail
+          dotnet test windows/SoundCloudDownloader.sln --filter "TestCategory=Live" \
+            --logger "console;verbosity=detailed" 2>&1 | tee live.log
+
+      - name: Show compiler errors, test failures and live results as annotations
+        if: always()
+        run: |
+          for log in test.log build.log live.log; do
+            [ -f "$log" ] || continue
+            tr -d '\r' < "$log" | tr '\\' '/' > "$log.clean"
+            # MSBuild: D:/a/repo/repo/windows/X/File.cs(12,5): error CS1002: ; expected [project]
+            sed -n -E 's#^.*/(windows/[^(]+)\(([0-9]+),([0-9]+)\): error ([^[]*[^[ ]).*#::error file=\1,line=\2,col=\3::\4#p' \
+              "$log.clean" | sort -u | head -40
+            # Failing tests with the first line of their message, and aborted (crashed) test runs.
+            {
+              grep -hE -A2 '^ *Failed [^!:]' "$log.clean" | grep -vE '^--$|Error Message:'
+              grep -hE 'Test Run Aborted|test run was aborted' "$log.clean"
+            } | sed -E 's/^ +//; s/^/::warning::/' | head -40 || true
+            grep -hoE 'LIVE: .*' "$log.clean" | sed 's/^/::notice::/' || true
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SoundCloud-Downloader-Windows
+          path: build/windows/SoundCloud Downloader.exe

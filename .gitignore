@@ -4,3 +4,8 @@
 /.swiftpm/
 *.xcodeproj/
 xcuserdata/
+/windows/**/bin/
+/windows/**/obj/
+/windows/**/TestResults/
+/windows/.vs/
+*.user
