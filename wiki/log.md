@@ -71,3 +71,6 @@ Append-only history of this wiki, newest entry at the bottom. Every entry starts
 - updated: pages/windows-app.md (new "App icon" section: make-icon.ps1, checked-in AppIcon.ico, ApplicationIcon + embedded window icon)
 - updated: pages/build-run-test.md (make-icon.ps1; publishing fails while the .exe runs; 61 unit tests)
 - updated: pages/windows-port-in-csharp.md (the .exe now has an icon)
+
+## [2026-12-12] update | HQ AAC 256k with the user's SoundCloud Go token
+- updated: pages/stream-quality-ranking.md (Go account gets aac_256k/hq on 2 of 4 tracks, unencrypted, ~17 kHz vs ~16 kHz; web token is a 24 h JWT; no app change yet)

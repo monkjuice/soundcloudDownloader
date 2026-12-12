@@ -4,7 +4,7 @@ type: decision
 summary: StreamSelector ranks SoundCloud streams by kbps × codec weight and prefers progressive over HLS on ties. It skips abr, preview and DRM streams and never re-encodes lossily. The free AAC 160k stream (lowpassed at ~16 kHz) is the ceiling; Original and Go+ quality need a login.
 tags: [quality, streams, audio]
 sources: []
-updated: 2026-11-27
+updated: 2026-12-12
 ---
 
 # Stream quality ranking
@@ -42,12 +42,21 @@ to "fix" quality in the app: no stream or conversion can beat this anonymously.
 The soundcloud.com web player plays the same stream for free listeners: its `getUrl` (player bundle, checked
 2026-11-27) keeps the transcodings of allowed quality (`SQ`, plus `HQ` for Go+) and plays the first, i.e.
 `aac_160k`. A remaining quality gap against the browser was 16-bit clipping in the AIFF output, now fixed
-([AIFF output format](aiff-output-format.md)). A Go+ or DJ subscriber hears HQ AAC 256k instead; whether the user
-has one is not confirmed.
+([AIFF output format](aiff-output-format.md)). A subscriber hears HQ AAC 256k instead where it exists; the user's Go
+account gets it (below).
 
 Better sources, none of them automated:
 
-- **Go+ HQ AAC 256k**: needs a paid subscriber login.
+- **HQ AAC 256k**: needs a paid subscriber login. SoundCloud documents it as Go+ only, but on 2026-12-12 the user's
+  plain **Go** account (Go+ isn't sold in their region) got it. With that account's web token, `/tracks?ids=` listed
+  extra `aac_256k` / `abr_hq` HLS transcodings with `quality: "hq"` for 2 of 4 liked tracks. Both were `policy:
+  MONETIZE`; an MP3-only upload and an unmonetized cover had none. The stream address resolved with the token and
+  without `track_authorization`. The stream is unencrypted fMP4 HLS at about 258 kbps (aac_160k: about 162). On both
+  tracks it holds content up to about 17 kHz instead of 16 kHz and is identical below. `StreamSelector` already ranks
+  it first, but the app sends no token.
+- **The web token**: the `oauth_token` cookie is now a JWT (861 characters) valid for 24 hours, sent as
+  `Authorization: OAuth <token>` to `api-v2.soundcloud.com` (`/me` answered 200). There is also a shorter refresh
+  token cookie. A token pasted into the app would therefore expire after a day.
 - **Original-file downloads** (`/tracks/{id}/download`): return 401 without a login. The user declined signing in.
 - **The uploader's buy / free-download link** (`purchase_url`, e.g. Bandcamp): an external page, so the app only
   links to it from the track row ([Download queue and UI](download-queue-and-ui.md)).
