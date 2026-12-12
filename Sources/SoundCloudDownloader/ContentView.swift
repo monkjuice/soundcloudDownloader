@@ -8,6 +8,8 @@ struct ContentView: View {
     @AppStorage("outputFormat") private var outputFormat: OutputFormat = .aiff
     @State private var linksText = ""
     @State private var inputMessage: String?
+    @State private var showingSignIn = false
+    @State private var confirmingSignOut = false
 
     private var outputFolder: URL {
         URL(fileURLWithPath: outputFolderPath, isDirectory: true)
@@ -17,6 +19,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             linksEditor
             folderBar
+            accountBar
             optionsBar
             actionBar
             Divider()
@@ -32,6 +35,16 @@ struct ContentView: View {
         .padding(16)
         .frame(minWidth: 640, minHeight: 560)
         .tint(.orange)
+        .sheet(isPresented: $showingSignIn) {
+            // Passed along explicitly: a sheet is a separate view tree.
+            SignInView(queue: queue)
+        }
+        .alert("Sign out of SoundCloud?", isPresented: $confirmingSignOut) {
+            Button("Sign Out", role: .destructive) { queue.signOut() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Downloads then use the free streams (AAC 160 kbps). To sign in again you need a fresh token from soundcloud.com.")
+        }
     }
 
     // MARK: - Sections
@@ -71,6 +84,23 @@ struct ContentView: View {
                 .help(outputFolder.path)
             Button("Change…", action: chooseFolder)
             Button("Show", action: showFolder)
+            Spacer()
+        }
+    }
+
+    private var accountBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "person.crop.circle")
+                .foregroundColor(.orange)
+            Text(queue.accountStatus.summary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(queue.accountStatus.summary)
+            if queue.accountStatus.state == .signedIn {
+                Button("Sign Out") { confirmingSignOut = true }
+            } else {
+                Button("Sign In…") { showingSignIn = true }
+            }
             Spacer()
         }
     }
@@ -134,6 +164,9 @@ struct ContentView: View {
 
     private var footerText: String {
         guard !queue.items.isEmpty else {
+            if queue.accountStatus.state == .signedIn {
+                return "Signed in: tracks with an HQ stream download in AAC 256 kbps. For better files, use the uploader's buy / download page (the link icon next to a track)."
+            }
             return "Free SoundCloud streams top out at AAC 160 kbps. For better files, use the uploader's buy / download page (the link icon next to a track)."
         }
         var text = "\(queue.savedCount) of \(queue.items.count) saved"

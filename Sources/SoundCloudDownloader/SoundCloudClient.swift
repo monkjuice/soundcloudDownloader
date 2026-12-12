@@ -12,19 +12,37 @@ struct PlaylistEntry {
     let track: SCTrack?
 }
 
-/// Talks to api-v2.soundcloud.com the way soundcloud.com's own web player does: anonymously, with
-/// the public "client_id" embedded in the site's JavaScript. No account, no registered API key.
+/// Talks to api-v2.soundcloud.com the way soundcloud.com's own web player does: with the public
+/// "client_id" embedded in the site's JavaScript, and the person's sign-in when they gave one
+/// (`SoundCloudAccount`). No registered API key.
 actor SoundCloudClient {
     static let apiBase = URL(string: "https://api-v2.soundcloud.com/")!
     private static let clientIDDefaultsKey = "SoundCloudWebClientID"
 
     private let session: URLSession
+    private let account: SoundCloudAccount?
     private var clientID: String?
     private var clientIDTask: Task<String, Error>?
 
-    init(session: URLSession = Net.session) {
+    /// - Parameter account: the sign-in to send with API requests; nil for anonymous requests only.
+    init(session: URLSession = Net.session, account: SoundCloudAccount? = nil) {
         self.session = session
+        self.account = account
         self.clientID = UserDefaults.standard.string(forKey: SoundCloudClient.clientIDDefaultsKey)
+    }
+
+    /// Signs `account` in with pasted cookie values; see `SoundCloudAccount.signIn`.
+    func signIn(refreshText: String, accessText: String) async throws -> String? {
+        guard let account = account else {
+            preconditionFailure("This client has no account to sign in.")
+        }
+        let id = try await currentClientID()
+        return try await account.signIn(refreshText: refreshText, accessText: accessText, clientID: id)
+    }
+
+    /// The sign-in only ever goes to SoundCloud's API over HTTPS, never to media or other hosts.
+    static func sendsSignIn(to url: URL) -> Bool {
+        url.scheme == "https" && url.host == apiBase.host
     }
 
     func resolve(_ url: URL) async throws -> ResolvedLink {
@@ -88,11 +106,20 @@ actor SoundCloudClient {
 
     private func apiData(_ url: URL, query: [(String, String)] = []) async throws -> Data {
         var id = try await currentClientID()
+        var token: String?
+        if let account = account, Self.sendsSignIn(to: url) {
+            token = try await account.accessToken(clientID: id)
+        }
         var refreshedClientID = false
+        var rejectedToken = false
         var rateLimitWaits = 0
         while true {
-            let requestURL = Net.appendingQuery([("client_id", id)] + query, to: url)
-            let (data, response) = try await session.data(from: requestURL)
+            var request = URLRequest(url: Net.appendingQuery([("client_id", id)] + query, to: url))
+            request.timeoutInterval = session.configuration.timeoutIntervalForRequest
+            if let token = token {
+                request.setValue("OAuth \(token)", forHTTPHeaderField: "Authorization")
+            }
+            let (data, response) = try await session.data(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if (200..<300).contains(status) {
                 return data
@@ -101,6 +128,13 @@ actor SoundCloudClient {
             if status == 401 || status == 403, !refreshedClientID {
                 refreshedClientID = true
                 id = try await refreshClientID(replacing: id)
+                continue
+            }
+            // Still refused with a fresh client id: the sign-in expired or was revoked. Renew it if possible,
+            // otherwise carry on signed out (free streams) rather than failing the track.
+            if status == 401, let rejected = token, !rejectedToken, let account = account {
+                rejectedToken = true
+                token = try await account.rejected(rejected, clientID: id)
                 continue
             }
             // The API allows roughly 600 requests per 10 minutes; back off and try again.

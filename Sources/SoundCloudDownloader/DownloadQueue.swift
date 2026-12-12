@@ -96,6 +96,7 @@ struct TrackItem: Identifiable {
 final class DownloadQueue: ObservableObject {
     @Published private(set) var items: [TrackItem] = []
     @Published private(set) var isWorking = false
+    @Published private(set) var accountStatus: AccountStatus
 
     static let maxParallelDownloads = 3
 
@@ -103,17 +104,45 @@ final class DownloadQueue: ObservableObject {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Music/SoundCloud", isDirectory: true)
     }
 
-    private let client = SoundCloudClient()
+    private let account: SoundCloudAccount?
+    private let client: SoundCloudClient
     private var resolveTasks: [Task<Void, Never>] = []
     private var workersTask: Task<Void, Never>?
     private var activeResolves = 0 {
         didSet { refreshIsWorking() }
     }
 
+    /// - Parameter accountStore: where the SoundCloud sign-in is kept; nil downloads signed out (the free streams).
+    init(accountStore: AccountStoring? = nil) {
+        // The account reports changes from its own executor; they reach this queue, once it exists, on the main thread.
+        let reference = WeakQueueReference()
+        let account = accountStore.map { (store: AccountStoring) -> SoundCloudAccount in
+            SoundCloudAccount(store: store, onChange: { status in
+                DispatchQueue.main.async { reference.queue?.accountStatus = status }
+            })
+        }
+        self.account = account
+        client = SoundCloudClient(account: account)
+        accountStatus = account?.initialStatus ?? .signedOut
+        reference.queue = self
+    }
+
     var savedCount: Int { items.filter { $0.isSaved }.count }
     var failedCount: Int { items.filter { $0.isFailed }.count }
     var hasFinished: Bool { items.contains { $0.isFinished } }
     var hasRetryable: Bool { items.contains { $0.isRetryable } }
+
+    // MARK: - SoundCloud sign-in
+
+    /// Signs in with pasted cookie values; returns a warning to show, if any.
+    func signIn(refreshText: String, accessText: String) async throws -> String? {
+        try await client.signIn(refreshText: refreshText, accessText: accessText)
+    }
+
+    func signOut() {
+        guard let account = account else { return }
+        Task { await account.signOut() }
+    }
 
     // MARK: - Actions (called from the UI, on the main thread)
 
@@ -315,4 +344,9 @@ final class DownloadQueue: ObservableObject {
             isWorking = working
         }
     }
+}
+
+/// Lets the account's change handler, made before the queue exists, reach the queue without keeping it alive.
+private final class WeakQueueReference {
+    weak var queue: DownloadQueue?
 }

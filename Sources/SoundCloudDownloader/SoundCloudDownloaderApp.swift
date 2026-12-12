@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct SoundCloudDownloaderApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var queue = DownloadQueue()
+    @StateObject private var queue = DownloadQueue(accountStore: KeychainAccountStore())
 
     var body: some Scene {
         WindowGroup("SoundCloud Downloader") {

@@ -11,24 +11,41 @@ abstract record ResolvedLink
 sealed record PlaylistEntry(long Id, SCTrack? Track);
 
 /// <summary>
-/// Talks to api-v2.soundcloud.com the way soundcloud.com's own web player does: anonymously, with
-/// the public "client_id" embedded in the site's JavaScript. No account, no registered API key.
-/// Safe to use from several downloads at once.
+/// Talks to api-v2.soundcloud.com the way soundcloud.com's own web player does: with the public
+/// "client_id" embedded in the site's JavaScript, and the person's sign-in when they gave one
+/// (<see cref="SoundCloudAccount"/>). No registered API key. Safe to use from several downloads at once.
 /// </summary>
 sealed class SoundCloudClient
 {
     public static readonly Uri ApiBase = new("https://api-v2.soundcloud.com/");
 
     readonly ClientIdStore store;
+    readonly SoundCloudAccount? account;
     readonly object gate = new();
     string? clientId;
     Task<string>? clientIdTask;
 
-    public SoundCloudClient(ClientIdStore? store = null)
+    /// <param name="account">The sign-in to send with API requests; null for anonymous requests only.</param>
+    public SoundCloudClient(ClientIdStore? store = null, SoundCloudAccount? account = null)
     {
         this.store = store ?? ClientIdStore.Default;
+        this.account = account;
         clientId = this.store.Load();
     }
+
+    /// <summary>Signs <see cref="SoundCloudAccount"/> in with pasted cookie values; see <see cref="SoundCloudAccount.SignInAsync"/>.</summary>
+    public async Task<string?> SignInAsync(string refreshText, string accessText, CancellationToken cancellation)
+    {
+        if (account == null)
+        {
+            throw new InvalidOperationException("This client has no account to sign in.");
+        }
+        var id = await CurrentClientIdAsync(cancellation).ConfigureAwait(false);
+        return await account.SignInAsync(refreshText, accessText, id, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>The sign-in only ever goes to SoundCloud's API over HTTPS, never to media or other hosts.</summary>
+    public static bool SendsSignInTo(Uri url) => url.Scheme == Uri.UriSchemeHttps && url.Host == ApiBase.Host;
 
     public async Task<ResolvedLink> ResolveAsync(Uri url, CancellationToken cancellation)
     {
@@ -99,12 +116,14 @@ sealed class SoundCloudClient
     async Task<byte[]> ApiDataAsync(Uri url, IEnumerable<(string, string)> query, CancellationToken cancellation)
     {
         var id = await CurrentClientIdAsync(cancellation).ConfigureAwait(false);
+        var token = account != null && SendsSignInTo(url) ? await account.AccessTokenAsync(id, cancellation).ConfigureAwait(false) : null;
         var refreshedClientId = false;
+        var rejectedToken = false;
         var rateLimitWaits = 0;
         while (true)
         {
             var requestUrl = Net.AppendingQuery(new[] { ("client_id", id) }.Concat(query), url);
-            using var response = await Net.GetAsync(requestUrl, cancellation).ConfigureAwait(false);
+            using var response = await Net.GetAsync(requestUrl, cancellation, token == null ? null : "OAuth " + token).ConfigureAwait(false);
             var status = (int)response.StatusCode;
             if (status is >= 200 and < 300)
             {
@@ -115,6 +134,14 @@ sealed class SoundCloudClient
             {
                 refreshedClientId = true;
                 id = await RefreshClientIdAsync(id, cancellation).ConfigureAwait(false);
+                continue;
+            }
+            // Still refused with a fresh client id: the sign-in expired or was revoked. Renew it if possible,
+            // otherwise carry on signed out (free streams) rather than failing the track.
+            if (status == 401 && token != null && !rejectedToken)
+            {
+                rejectedToken = true;
+                token = await account!.RejectedAsync(token, id, cancellation).ConfigureAwait(false);
                 continue;
             }
             // The API allows roughly 600 requests per 10 minutes; back off and try again.

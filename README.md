@@ -2,7 +2,8 @@
 
 A small native macOS app (SwiftUI, macOS 12 Monterey or later) for saving SoundCloud tracks and
 playlists to a folder in the best quality SoundCloud streams them. No Python, no Homebrew, no
-third-party packages, and no SoundCloud account.
+third-party packages, and no SoundCloud account needed (signing in with SoundCloud Go or Go+ is
+[optional](#signing-in-optional) and gets the HQ streams).
 
 Paste a playlist link or a list of track links, pick a folder, and click **Download**.
 
@@ -58,8 +59,8 @@ Differences from the Mac app:
   list says when this happened, e.g. "→ AIFF, 12,971 samples clipped by Windows' decoder". That
   is usually a tiny fraction of the track (12,971 of about 19 million samples there). If it
   matters for a track, the Mac app's AIFF of it limits those peaks instead of clipping them.
-- Settings and the cached SoundCloud client id are in `%LOCALAPPDATA%\SoundCloud Downloader`.
-  The default folder is `Music\SoundCloud`.
+- Settings, the cached SoundCloud client id and the sign-in (encrypted) are in
+  `%LOCALAPPDATA%\SoundCloud Downloader`. The default folder is `Music\SoundCloud`.
 - Windows "N" editions need Microsoft's Media Feature Pack, which provides the AAC and MP3
   decoders.
 - **Ctrl+Enter** starts the download.
@@ -87,12 +88,50 @@ Differences from the Mac app:
 - The 🔗 link icon next to a track opens the uploader's buy / free-download page (Bandcamp,
   Hypeddit, …) when they set one. That is where a better-quality file usually is.
 
+## Signing in (optional)
+
+Without an account the app gets SoundCloud's free streams (AAC 160 kbps at best). Signed in with
+a SoundCloud Go or Go+ subscription, it also gets the HQ stream (AAC 256 kbps) of the tracks that
+have one. In a test in December 2026 that was 2 of 4 tracks; the others still came as AAC 160 kbps.
+
+SoundCloud has no sign-in for apps like this one, so the app uses the sign-in of soundcloud.com's
+web player. You copy one cookie from soundcloud.com, once:
+
+1. Click **Sign In…** next to "Account".
+2. Open a private window (Chrome, Edge: Ctrl+Shift+N, Mac ⇧⌘N; Safari: ⇧⌘N; Firefox: Ctrl+Shift+P,
+   Mac ⇧⌘P) and sign in on soundcloud.com.
+3. Open the developer tools (F12, Mac ⌥⌘I; in Safari turn on the Develop menu first, in its
+   Advanced settings) and go to Application (Safari, Firefox: Storage) → Cookies →
+   `https://soundcloud.com`.
+4. Copy the value of `oauth_refresh_token` into the first box and click **Sign In**.
+5. Close the private window without signing out.
+
+The app renews the sign-in by itself from then on. Every renewal replaces the refresh token, so
+the app needs a session of its own: if it shared your everyday browser's refresh token, one of
+the two would be signed out at the next renewal.
+
+**Quicker, for a day**: paste only `oauth_token` from your normal browser into the second box.
+That needs no private window and works until the token expires, 24 hours after SoundCloud issued
+it (the window shows until when).
+
+- The tokens are stored encrypted for your user account (Windows: DPAPI, in `account.dat`; Mac:
+  the keychain item "SoundCloud Downloader sign-in"). They are only sent to
+  `api-v2.soundcloud.com` and to SoundCloud's sign-in service, never to the media servers.
+  Anyone with these values can use your SoundCloud account, so don't share them.
+- On the Mac, after you rebuild or update the app, macOS may ask once whether the app may use
+  its keychain item. Click **Always Allow**.
+- When a sign-in stops working (expired, revoked, or the private session was signed out), the
+  window says so and downloads carry on with the free streams. **Sign Out** forgets the tokens.
+- Like the rest of the app, this uses SoundCloud's private web API, which SoundCloud can change.
+  You use your own account at your own risk.
+
 ## Quality
 
 The app picks the best stream SoundCloud offers for each track and never re-encodes it lossily:
 
 | SoundCloud offers | As streamed | AIFF |
 |---|---|---|
+| AAC 256 kbps (signed in with Go / Go+, some tracks) | `.m4a` | `.aiff` |
 | AAC 160 kbps (most tracks today) | `.m4a` | `.aiff` |
 | MP3 128 kbps (older uploads) | `.mp3` | `.aiff` |
 | AAC 96 kbps only | `.m4a` | `.aiff` |
@@ -102,8 +141,9 @@ The app picks the best stream SoundCloud offers for each track and never re-enco
 at about 16 kHz. Any free download site serves the same stream; a site offering "320 kbps MP3"
 of a SoundCloud track is re-encoding this same audio into a bigger file. AIFF can't add back
 what SoundCloud didn't send either; it only makes the file playable everywhere.
-Better sources need something else: SoundCloud Go+ (AAC 256 kbps, needs a paid account), the
-artist's own download (needs a signed-in account), or the buy / free-download link.
+Better sources: the HQ stream when you [sign in](#signing-in-optional) with SoundCloud Go or Go+
+(AAC 256 kbps, cut off at about 17 kHz, for the tracks that have it), the artist's own download,
+or the buy / free-download link.
 
 Tracks that can't be saved are marked with the reason: Go+ tracks that only offer a 30-second
 preview to non-subscribers, DRM-protected tracks, and tracks blocked in your country.
@@ -120,10 +160,12 @@ download folder.
 
 Code: `Sources/SoundCloudDownloader/` — `SoundCloudClient.swift` (API), `StreamSelector.swift`
 (choosing the stream), `HLS.swift`, `AIFFWriter.swift` + `PeakLimiter.swift`, `Tagging.swift`, `TrackDownloader.swift` (one track),
-`DownloadQueue.swift` (the list and the parallel downloads), `ContentView.swift` (the window).
+`DownloadQueue.swift` (the list and the parallel downloads), `ContentView.swift` (the window),
+`SoundCloudAccount.swift` + `SignInView.swift` (the optional sign-in).
 
 The Windows app in `windows/SoundCloudDownloader/` mirrors these files one to one
-(`SoundCloudClient.cs`, `StreamSelector.cs`, …, `MainForm.cs` for the window), with Media
+(`SoundCloudClient.cs`, `StreamSelector.cs`, …, `MainForm.cs` for the window, `Account.cs` +
+`SignInForm.cs` for the sign-in), with Media
 Foundation (`MediaFoundation.cs`) in place of AVFoundation. A change to one app should be made to
 the other too.
 

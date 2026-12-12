@@ -28,14 +28,23 @@ static class Net
         return client;
     }
 
-    /// <summary>Sends a GET request and returns once the response headers have arrived.</summary>
-    public static async Task<HttpResponseMessage> GetAsync(Uri url, CancellationToken cancellation)
+    /// <summary>
+    /// Sends a GET request and returns once the response headers have arrived. <paramref name="authorization"/> is
+    /// the Authorization header's value; HttpClient doesn't forward it when it follows a redirect.
+    /// </summary>
+    public static async Task<HttpResponseMessage> GetAsync(Uri url, CancellationToken cancellation, string? authorization = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         timeout.CancelAfter(IdleTimeout);
+        // Not disposed: the response keeps it as RequestMessage, whose final URI ExpandShortLinkAsync reads.
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (authorization != null)
+        {
+            request.Headers.TryAddWithoutValidation("Authorization", authorization);
+        }
         try
         {
-            return await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            return await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {

@@ -28,6 +28,16 @@ public sealed class StreamSelectorTests
     }
 
     [TestMethod]
+    public void PrefersTheHqStreamASignedInAccountGets()
+    {
+        // What a signed-in SoundCloud Go account was offered in December 2026, in this order.
+        const string Aac256 = """{"url": "https://api-v2.soundcloud.com/media/soundcloud:tracks:1/h/stream/hls", "preset": "aac_256k", "snipped": false, "quality": "hq", "format": {"protocol": "hls", "mime_type": "audio/mp4; codecs=\"mp4a.40.2\""}}""";
+        const string AbrHq = """{"url": "https://api-v2.soundcloud.com/media/soundcloud:tracks:1/i/stream/hls", "preset": "abr_hq", "snipped": false, "quality": "hq", "format": {"protocol": "hls", "mime_type": "audio/mpegurl"}}""";
+        var candidates = StreamSelector.Candidates(Track(string.Join(",", Aac256, AbrHq, Aac160, Aac96, Abr)));
+        CollectionAssert.AreEqual(new[] { "AAC 256 kbps", "AAC 160 kbps", "AAC 96 kbps" }, candidates.Select(c => c.Label).ToArray());
+    }
+
+    [TestMethod]
     public void PrefersTheSingleFileDownloadWhenQualityIsEqual()
     {
         var candidates = StreamSelector.Candidates(Track(string.Join(",", Mp3Hls, Mp3Progressive)));

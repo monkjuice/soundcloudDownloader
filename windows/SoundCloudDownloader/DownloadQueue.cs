@@ -84,7 +84,7 @@ sealed class DownloadQueue
 
     public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "SoundCloud");
 
-    readonly SoundCloudClient client = new();
+    readonly SoundCloudClient client;
     readonly List<TrackItem> items = new();
     // Replaced, not reset, by Stop: work started earlier keeps its cancelled token. The old
     // sources aren't disposed because requests still running may hold their tokens.
@@ -92,8 +92,21 @@ sealed class DownloadQueue
     Task? workersTask;
     int activeResolves;
 
+    /// <param name="account">The sign-in the downloads use; null downloads signed out (the free streams).</param>
+    public DownloadQueue(SoundCloudAccount? account = null)
+    {
+        Account = account;
+        client = new SoundCloudClient(account: account);
+    }
+
     /// <summary>Raised after every change to the list or to an item.</summary>
     public event EventHandler? Changed;
+
+    public SoundCloudAccount? Account { get; }
+
+    /// <summary>Signs <see cref="Account"/> in with pasted cookie values; returns a warning to show, if any.</summary>
+    public Task<string?> SignInAsync(string refreshText, string accessText, CancellationToken cancellation) =>
+        client.SignInAsync(refreshText, accessText, cancellation);
 
     public IReadOnlyList<TrackItem> Items => items;
     public bool IsWorking { get; private set; }

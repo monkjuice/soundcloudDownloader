@@ -24,6 +24,14 @@ final class StreamSelectorTests: XCTestCase {
         XCTAssertEqual(candidates.first?.isHLS, true)
     }
 
+    func testPrefersTheHQStreamASignedInAccountGets() throws {
+        // What a signed-in SoundCloud Go account was offered in December 2026, in this order.
+        let aac256 = #"{"url": "https://api-v2.soundcloud.com/media/soundcloud:tracks:1/h/stream/hls", "preset": "aac_256k", "snipped": false, "quality": "hq", "format": {"protocol": "hls", "mime_type": "audio/mp4; codecs=\"mp4a.40.2\""}}"#
+        let abrHQ = #"{"url": "https://api-v2.soundcloud.com/media/soundcloud:tracks:1/i/stream/hls", "preset": "abr_hq", "snipped": false, "quality": "hq", "format": {"protocol": "hls", "mime_type": "audio/mpegurl"}}"#
+        let candidates = StreamSelector.candidates(for: try track(transcodings: [aac256, abrHQ, aac160, aac96, abr].joined(separator: ",")))
+        XCTAssertEqual(candidates.map { $0.label }, ["AAC 256 kbps", "AAC 160 kbps", "AAC 96 kbps"])
+    }
+
     func testPrefersTheSingleFileDownloadWhenQualityIsEqual() throws {
         let candidates = StreamSelector.candidates(for: try track(transcodings: [mp3HLS, mp3Progressive].joined(separator: ",")))
         XCTAssertEqual(candidates.count, 2)
