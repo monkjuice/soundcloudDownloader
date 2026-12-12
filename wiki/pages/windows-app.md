@@ -67,3 +67,16 @@ other way round.
 - `DownloadQueue` is used from the UI thread only. Its awaits resume on the WinForms synchronization context, and
   downloads run on the thread pool and report through `Progress<T>`. This is the counterpart of the Mac's main-thread
   rule ([Download queue and UI](download-queue-and-ui.md)). Download is Ctrl+Enter.
+
+## App icon
+
+- Same design as the Mac icon (`Scripts/make-icon.swift`): orange gradient tile, white download arrow over a tray.
+  `windows/make-icon.ps1` draws it with System.Drawing into `windows/SoundCloudDownloader/AppIcon.ico`, 16–256 px.
+  Up to 48 px the shapes snap to whole pixels so they stay sharp; from 64 px the images are PNG-compressed.
+- Unlike the Mac, which draws the icon on every build, the `.ico` is checked in, so `dotnet build`, the tests, CI and
+  Visual Studio need no extra step. Rerun the script only after changing the drawing.
+- The `.csproj` uses it twice: as `ApplicationIcon` (the `.exe`'s icon in Explorer, shortcuts and taskbar pins) and as
+  an embedded resource that `AppIcon.Load` sets as `MainForm.Icon`. A WinForms window shows the default icon
+  otherwise. `AppIconTests` check the sizes and the drawing.
+- Windows PowerShell's .NET Framework `System.Drawing.Icon` can't read the PNG-compressed frames (`ToBitmap` throws).
+  Windows itself and .NET 8 can.

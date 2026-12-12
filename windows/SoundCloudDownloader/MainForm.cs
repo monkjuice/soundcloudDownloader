@@ -26,6 +26,7 @@ sealed class MainForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = SystemFonts.MessageBoxFont ?? Font;
         Text = "SoundCloud Downloader";
+        Icon = AppIcon.Load();
         ClientSize = new Size(760, 680);
         MinimumSize = new Size(660, 580);
         StartPosition = FormStartPosition.CenterScreen;

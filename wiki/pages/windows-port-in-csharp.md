@@ -39,8 +39,8 @@ These reasons restate the user's criteria; no detailed comparison was recorded.
 
 - **Two codebases**: every behaviour change in `Sources/` has to be mirrored in `windows/`, and the other way round.
   Tests exist on both sides with the same fixtures.
-- The `.exe` is about 68 MB because it bundles the runtime. It is x64 only, has no app icon yet, and isn't
-  code-signed.
+- The `.exe` is about 68 MB because it bundles the runtime. It is x64 only and isn't code-signed, so SmartScreen
+  warns on first launch.
 - Media Foundation's decoders clamp overshooting peaks, so Windows AIFFs can't match the Mac's limited output:
   [Windows decoders clamp at full scale](windows-decoders-clamp-at-full-scale.md).
 - Media Foundation is missing on Windows N editions until the Media Feature Pack is installed.

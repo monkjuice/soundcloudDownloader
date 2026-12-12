@@ -147,6 +147,7 @@ Windows (needs the .NET 8 SDK; in PowerShell):
 dotnet test windows\SoundCloudDownloader.sln --filter "TestCategory!=Live"   # unit tests
 $env:SC_LIVE_TESTS = '1'; dotnet test windows\SoundCloudDownloader.sln --filter "TestCategory=Live"
 powershell -ExecutionPolicy Bypass -File windows\build.ps1                     # the .exe
+powershell -ExecutionPolicy Bypass -File windows\make-icon.ps1                 # redraw AppIcon.ico
 ```
 
 Open `windows\SoundCloudDownloader.sln` in Visual Studio to work on it there.

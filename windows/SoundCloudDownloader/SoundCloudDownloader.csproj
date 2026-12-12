@@ -14,9 +14,13 @@
     <RootNamespace>SoundCloudDownloader</RootNamespace>
     <Product>SoundCloud Downloader</Product>
     <Version>1.2.0</Version>
+    <!-- Drawn by ..\make-icon.ps1. This is the icon of the .exe (Explorer, shortcuts, taskbar pins);
+         the window loads the embedded copy below. -->
+    <ApplicationIcon>AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="AppIcon.ico" LogicalName="SoundCloudDownloader.AppIcon.ico" />
     <InternalsVisibleTo Include="SoundCloudDownloader.Tests" />
   </ItemGroup>
 

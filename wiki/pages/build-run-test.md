@@ -55,8 +55,12 @@ with a hint if `dotnet` is missing.
 
 - **Build**: `powershell -ExecutionPolicy Bypass -File windows\build.ps1` runs `dotnet publish` for `win-x64`,
   self-contained, single-file, compressed, without debug symbols. Result: `build\windows\SoundCloud Downloader.exe`,
-  about 68 MB, for 64-bit Windows 10/11, with no .NET install needed.
-- **Unit tests**: `dotnet test windows\SoundCloudDownloader.sln --filter "TestCategory!=Live"` (59 tests on
+  about 68 MB, for 64-bit Windows 10/11, with no .NET install needed. While that `.exe` is running, publishing fails
+  with "The process cannot access the file … because it is being used by another process": close the app first, or
+  move the running `.exe` to another folder on the same drive (Windows allows that), then build.
+- **Icon**: `powershell -ExecutionPolicy Bypass -File windows\make-icon.ps1` redraws
+  `windows\SoundCloudDownloader\AppIcon.ico`. Only needed after changing the drawing; see [Windows app](windows-app.md#app-icon).
+- **Unit tests**: `dotnet test windows\SoundCloudDownloader.sln --filter "TestCategory!=Live"` (61 tests on
   2026-12-12). They mirror the Swift test classes and use the same fixtures, linked from
   `Tests/SoundCloudDownloaderTests/Fixtures/`. `LimiterCapsWhatMediaFoundationDecodes` is the counterpart of
   `testLimiterCapsWhatAVFoundationDecodes`. `LimitsOrReportsOvershootingPeaks` accepts limited or reported-as-clipped
