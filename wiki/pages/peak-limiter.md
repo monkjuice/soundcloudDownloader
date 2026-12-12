@@ -2,9 +2,9 @@
 title: Peak limiter
 type: component
 summary: PeakLimiter, the look-ahead brickwall limiter AIFFWriter runs on decoded float audio so overshooting peaks fit 16 bits. Ceiling 0.999, channels linked, 1.5 ms look-ahead, 50 ms release; output stays sample-aligned with the input and is bit-identical when nothing overshoots.
-tags: [audio, aiff, limiter, clipping, avfoundation]
+tags: [audio, aiff, limiter, clipping, avfoundation, windows]
 sources: []
-updated: 2026-11-27
+updated: 2026-12-12
 ---
 
 # Peak limiter
@@ -52,5 +52,10 @@ spike of 2.0 came out at 1.98, and at 0.999 with priming (fixed in commit 2f351f
   start-of-audio hole above only surfaced when CI failed `testLimitsOvershootingPeaksInsteadOfClipping` with a
   sample at 32768: AVFoundation's decode of `hot-aac.mp4` overshoots on sample 0, ffmpeg's (used by the Node
   prototype) doesn't. Test edge cases on what AVFoundation actually decodes.
+- **Windows**: `windows/SoundCloudDownloader/PeakLimiter.cs` is an exact port and runs the same way, but Windows'
+  decoders clamp at ±1.0, so it never sees an overshoot there. It only lowers full-scale samples to the ceiling, and
+  the row reports clipped samples instead of a reduction
+  ([Windows decoders clamp at full scale](windows-decoders-clamp-at-full-scale.md)). Changes to the algorithm must
+  be made in both files.
 
-Tests: `PeakLimiterTests` ([Build, run and test](build-run-test.md)).
+Tests: `PeakLimiterTests` on both platforms ([Build, run and test](build-run-test.md)).

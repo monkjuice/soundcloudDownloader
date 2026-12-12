@@ -54,3 +54,15 @@ Append-only history of this wiki, newest entry at the bottom. Every entry starts
 
 ## [2026-11-27] update | Cause of the 2f351f7 unit-test failure: out-of-range read in a PeakLimiterTests test
 - updated: pages/build-run-test.md (cause found via 8f73b07 annotations, fixed in efdd034 with 2 s of input; a crash silences later test classes, which run alphabetically; AIFF tests confirmed the 2f351f7 limiter fix)
+
+## [2026-12-12] update | Windows version: C# / .NET 8 WinForms port in windows/
+- created: pages/windows-app.md (layout, Swift-to-C# mapping, Media Foundation via COM vtables, Mp4Tags, settings, threading; keep both codebases in sync)
+- created: pages/windows-port-in-csharp.md (user's choices, alternatives not chosen, consequences)
+- created: pages/windows-decoders-clamp-at-full-scale.md (AAC/MP3 decoders clamp at ±1.0, measurements, clipped-samples label, possible fixes)
+- updated: overview.md (two apps, sync rule, Windows tech stack and build; summary)
+- updated: pages/build-run-test.md (Windows build, unit and live tests, `windows` CI job; summary)
+- updated: pages/download-pipeline.md (Windows file naming and work folder rules)
+- updated: pages/peak-limiter.md (exact C# port; sees no overshoots on Windows)
+- updated: pages/aiff-output-format.md (Windows note; summary)
+- updated: pages/download-queue-and-ui.md (link to the Windows counterparts)
+- updated: index.md (three new pages; Overview, AIFF output format and Build, run and test summaries)

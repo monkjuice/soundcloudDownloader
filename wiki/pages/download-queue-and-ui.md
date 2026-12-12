@@ -2,9 +2,9 @@
 title: Download queue and UI
 type: component
 summary: The single-window SwiftUI front end and DownloadQueue. Links are looked up one at a time, three tracks download at once in the format chosen when they were added, rows link to the uploader's buy page, and all state changes happen on the main thread.
-tags: [ui, swiftui, queue, concurrency, aiff]
+tags: [ui, swiftui, queue, concurrency, aiff, windows]
 sources: []
-updated: 2026-11-27
+updated: 2026-12-12
 ---
 
 # Download queue and UI
@@ -57,3 +57,6 @@ updated: 2026-11-27
 The reason: making the whole class `@MainActor` caused Swift 5.5 isolation errors with `@StateObject` and with
 `Identifiable`. Any new code that touches the queue's state must also run on the main thread. See
 [Swift 5.5 / macOS 12 compatibility](swift-5-5-compatibility.md).
+
+The Windows app has the same queue and UI in `DownloadQueue.cs`, `MainForm.cs` and `TrackListView.cs`; changes here
+must be mirrored there ([Windows app](windows-app.md)).

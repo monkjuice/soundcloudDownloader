@@ -1,10 +1,10 @@
 ---
 title: Build, run and test
 type: guide
-summary: How to build the app with build.sh, run the unit and live tests (including AIFF conversion and the peak limiter), what the CI workflow produces, and how to diagnose a failed CI run from its annotations without a GitHub login. Also covers the LF and exec-bit requirements for build.sh.
-tags: [build, test, ci]
+summary: How to build the Mac app with build.sh and the Windows .exe with build.ps1, run the unit and live tests of both (including AIFF conversion and the peak limiter), what the two CI jobs produce, and how to diagnose a failed CI run from its annotations without a GitHub login. Also covers the LF and exec-bit requirements for build.sh.
+tags: [build, test, ci, windows]
 sources: []
-updated: 2026-11-27
+updated: 2026-12-12
 ---
 
 # Build, run and test
@@ -48,9 +48,30 @@ updated: 2026-11-27
   and duration.
 - `open Package.swift` opens the code in Xcode.
 
+## Windows app
+
+The [Windows app](windows-app.md) builds and tests on Windows itself. It needs the .NET 8 SDK; `build.ps1` stops
+with a hint if `dotnet` is missing.
+
+- **Build**: `powershell -ExecutionPolicy Bypass -File windows\build.ps1` runs `dotnet publish` for `win-x64`,
+  self-contained, single-file, compressed, without debug symbols. Result: `build\windows\SoundCloud Downloader.exe`,
+  about 68 MB, for 64-bit Windows 10/11, with no .NET install needed.
+- **Unit tests**: `dotnet test windows\SoundCloudDownloader.sln --filter "TestCategory!=Live"` (59 tests on
+  2026-12-12). They mirror the Swift test classes and use the same fixtures, linked from
+  `Tests/SoundCloudDownloaderTests/Fixtures/`. `LimiterCapsWhatMediaFoundationDecodes` is the counterpart of
+  `testLimiterCapsWhatAVFoundationDecodes`. `LimitsOrReportsOvershootingPeaks` accepts limited or reported-as-clipped
+  peaks ([Windows decoders clamp at full scale](windows-decoders-clamp-at-full-scale.md)).
+- **Live tests**: set `SC_LIVE_TESTS=1`, then run `dotnet test windows\SoundCloudDownloader.sln --filter
+  "TestCategory=Live"`. Without the variable they end as Inconclusive. The four tests mirror the Swift ones
+  (Flickermood as `.m4a` and as AIFF, a private MP3, a playlist with more than 5 tracks) and print `LIVE:` lines.
+  The `.m4a` title is read back through the Windows shell's properties, the way Explorer reads it.
+- Checked on 2026-12-12: all unit and live tests passed, and the built `.exe` saved 10 tracks as AIFF through the
+  UI (Flickermood, a private track and an 8-track playlist).
+
 ## CI (`.github/workflows/build.yml`)
 
-The workflow runs on every push, pull request and manual trigger, on `macos-latest`:
+The workflow runs on every push, pull request and manual trigger. It has two independent jobs, `build` (the Mac
+app) and `windows`. The `build` job runs on `macos-latest`:
 
 1. `swift test`.
 2. `./build.sh --universal`.
@@ -65,9 +86,24 @@ The workflow runs on every push, pull request and manual trigger, on `macos-late
 
 The artifact isn't notarized, so its first launch needs right-click → Open.
 
+### `windows` job
+
+It runs on `windows-latest`, with bash as the shell, after `actions/setup-dotnet` (8.0.x):
+
+1. The unit tests (`--filter "TestCategory!=Live"`).
+2. `pwsh -File windows/build.ps1`.
+3. The live tests, with `continue-on-error` and the console logger at detailed verbosity, so that the `LIVE:` lines
+   reach the log.
+4. An annotation step that always runs. It strips CRs and turns backslashes into slashes first. MSBuild errors
+   (`…/windows/File.cs(line,col): error CS…`) become `::error`; `Failed <test>` lines with the next two lines, and
+   aborted test runs (a crash), become `::warning`; `LIVE:` lines become `::notice`.
+5. The `.exe` is uploaded as the `SoundCloud-Downloader-Windows` artifact (GitHub delivers it zipped).
+
+The job's shape is as of 2026-12-12, from `.github/workflows/build.yml`.
+
 ### Diagnosing a failed run without a GitHub login
 
-The Windows dev machine can't build or test Swift, so CI is the only place the tests run. Job logs need a
+The Windows dev machine can't build or test Swift, so CI is the only place the Swift tests run. Job logs need a
 signed-in account: the API answers 403 to anonymous requests. Two things are readable anonymously for this public
 repo, so diagnose failures with them:
 

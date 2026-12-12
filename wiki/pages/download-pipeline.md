@@ -2,9 +2,9 @@
 title: Download pipeline
 type: component
 summary: How TrackDownloader turns one track into a tagged file. It skips files already saved in the chosen format, falls back to the next stream, downloads HLS or a single file, converts to AIFF or remuxes/tags as streamed, and moves the file into place atomically.
-tags: [download, hls, tagging, avfoundation, aiff, clipping, limiter, files]
+tags: [download, hls, tagging, avfoundation, aiff, clipping, limiter, files, windows]
 sources: []
-updated: 2026-11-27
+updated: 2026-12-12
 ---
 
 # Download pipeline
@@ -61,5 +61,22 @@ It uses `HLS.swift`, `Net.swift`, `AIFFWriter.swift`, `PeakLimiter.swift`, `Tagg
 
 Progress arrives as `DownloadProgress` callbacks (`preparing`, `downloading(fraction:format:)`, `finishing`) on
 background threads. How the queue handles them: [Download queue and UI](download-queue-and-ui.md).
+
+## Windows app
+
+`windows/SoundCloudDownloader/TrackDownloader.cs` follows the same steps ([Windows app](windows-app.md)), with
+Media Foundation in place of AVFoundation. Differences:
+
+- **Names** (`FileNaming.Sanitize`): `/ \ : |` become `-`, `"` becomes `'`, and `? * < >` are dropped. Control and
+  format characters are stripped, whitespace runs become one space, and dots and spaces are trimmed at both ends, because Windows drops trailing ones
+  itself, which would break the skip check. Names are cut at 120 UTF-16 characters, without splitting a surrogate
+  pair, to stay within 260-character paths. Reserved device names (`CON`, `NUL`, `COM1`…, also with an extension)
+  get a `_` prefix. An empty name becomes `Untitled`. So a track can get a different file name than on the Mac.
+- **Work folder**: `%TEMP%\SoundCloudDownloader-<guid>` when `%TEMP%` is on the destination's drive, otherwise a
+  hidden `.SoundCloudDownloader-<guid>` folder inside the destination. Either way the final `File.Move` is a
+  rename on the same drive.
+- **AIFF**: the peaks are already clipped by the decoder
+  ([Windows decoders clamp at full scale](windows-decoders-clamp-at-full-scale.md)).
+- **As streamed, AAC**: a Media Foundation remux to `.m4a`, then `Mp4Tags` writes the tags.
 
 Related: [SoundCloud client](soundcloud-client.md), [SoundCloud API quirks](soundcloud-api-quirks.md).

@@ -71,7 +71,9 @@ static unsafe class MediaFoundation
         var type = IntPtr.Zero;
         try
         {
-            // Ask for float: unlike 16-bit PCM it keeps the decoder's peaks above full scale.
+            // Ask for float, the decoders' native output, so no converter is added. Windows' AAC and MP3
+            // decoders clamp it to ±1.0 themselves, so peaks above full scale arrive clipped anyway
+            // (see AiffWriter).
             Check(MFCreateMediaType(out type), "create a media type");
             Check(SetGuid(type, MajorTypeKey, AudioMajorType), "describe the audio format");
             Check(SetGuid(type, SubtypeKey, FloatSubtype), "describe the audio format");

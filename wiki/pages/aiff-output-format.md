@@ -1,10 +1,10 @@
 ---
 title: AIFF output format
 type: decision
-summary: Tracks are saved as 16-bit AIFF with an ID3 chunk by default, because the user DJs with rekordbox and CDJs and reported .m4a not working there; AIFF plays on every CDJ generation. Decoded peaks above full scale go through a look-ahead limiter rather than being clipped or the whole track turned down. "As streamed" keeps the old .m4a/.mp3 output. WAV, ALAC and MP3 320 were rejected.
-tags: [audio, aiff, output, rekordbox, clipping, limiter, decision]
+summary: Tracks are saved as 16-bit AIFF with an ID3 chunk by default, because the user DJs with rekordbox and CDJs and reported .m4a not working there; AIFF plays on every CDJ generation. Decoded peaks above full scale go through a look-ahead limiter rather than being clipped or the whole track turned down (on Windows the OS decoders clip them first). "As streamed" keeps the old .m4a/.mp3 output. WAV, ALAC and MP3 320 were rejected.
+tags: [audio, aiff, output, rekordbox, clipping, limiter, decision, windows]
 sources: []
-updated: 2026-11-27
+updated: 2026-12-12
 ---
 
 # AIFF output format
@@ -53,6 +53,11 @@ Trade-off: a limiter does change the waveform for a few milliseconds around each
 At reductions of a few dB this is far less audible than clipping, and it keeps the loudness. A whole-track
 turn-down is cleaner but quieter, and the user noticed. Don't go back to a 16-bit `AVAssetReader` decode: it clips
 the overshoot before the app sees it. The as-streamed `.m4a` is a passthrough and needs no fix.
+
+**Windows** (since 2026-12-12): the [Windows app](windows-app.md) writes the same AIFF, but Windows' AAC and MP3
+decoders clamp at ±1.0 even in float, so the overshoot is clipped before the limiter runs. Its rows say
+`→ AIFF, N samples clipped by Windows' decoder` instead
+([Windows decoders clamp at full scale](windows-decoders-clamp-at-full-scale.md)).
 
 Still open: if the user has Go+ (or a DJ plan), their player streams HQ AAC 256k, which would explain "sounds better
 on SoundCloud"; not confirmed with the user ([Stream quality ranking](stream-quality-ranking.md)).
